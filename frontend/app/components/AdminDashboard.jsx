@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   AlertCircle,
   ArrowLeft,
@@ -523,8 +525,8 @@ export default function AdminDashboard() {
       <header className="bg-[#1D1F1F] text-white shadow-[0_4px_18px_rgba(0,0,0,0.12)]">
         <div className="mx-auto flex min-h-[76px] max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
           <Link href="/" className="flex items-center gap-3">
-            <span className="grid h-11 w-11 place-items-center rounded-2xl border border-white/15 bg-white/5 text-[#D1D5DB]">
-              <Boxes size={22} strokeWidth={1.7} />
+            <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-xl bg-white p-0.5">
+              <Image src="/images/logo-alzmam.png" alt="شعار زمام الجودة" width={44} height={44} className="h-full w-full object-contain" priority />
             </span>
             <span>
               <span className="block text-base font-bold tracking-wide">زمام الجودة</span>
@@ -538,9 +540,10 @@ export default function AdminDashboard() {
                 {unreadNotificationsCount ? <BellRing size={19} /> : <Bell size={19} />}
                 {unreadNotificationsCount > 0 && <span className="absolute -right-1 -top-1 grid min-h-5 min-w-5 place-items-center rounded-full border-2 border-[#1D1F1F] bg-amber-400 px-1 text-[10px] font-bold text-gray-900">{unreadNotificationsCount > 9 ? "٩+" : formatNumber(unreadNotificationsCount)}</span>}
               </button>
-              {isNotificationsOpen && <section role="dialog" aria-label="إشعارات الطلبات الجديدة" className="absolute left-0 top-full z-50 mt-3 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-gray-200 bg-white text-right text-gray-900 shadow-xl">
+              <AnimatePresence>
+              {isNotificationsOpen && <motion.section role="dialog" aria-label="إشعارات الطلبات الجديدة" initial={{ opacity: 0, y: -8, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -6, scale: 0.98 }} transition={{ duration: 0.18, ease: "easeOut" }} className="absolute left-0 top-full z-50 mt-3 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-gray-200 bg-white text-right text-gray-900 shadow-xl">
                 <header className="flex items-center justify-between gap-3 border-b border-gray-100 px-4 py-3.5">
-                  <div><h2 className="text-sm font-bold">إشعارات الطلبات</h2><p className="mt-0.5 text-[11px] text-gray-500">{unreadNotificationsCount ? `${formatNumber(unreadNotificationsCount)} إشعار غير مقروء` : "كل الإشعارات مقروءة"}</p></div>
+                  <div><h2 className="text-sm font-bold">إشعارات الطلبات</h2><AnimatePresence mode="wait" initial={false}><motion.p key={unreadNotificationsCount ? "unread" : "read"} initial={{ opacity: 0, y: -3 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 3 }} transition={{ duration: 0.16 }} className="mt-0.5 text-[11px] text-gray-500">{unreadNotificationsCount ? `${formatNumber(unreadNotificationsCount)} إشعار غير مقروء` : "كل الإشعارات مقروءة"}</motion.p></AnimatePresence></div>
                   <div className="flex items-center gap-1.5">
                     {unreadNotificationsCount > 0 && <button type="button" onClick={markNotificationsRead} className="cursor-pointer rounded-lg px-2 py-1.5 text-[10px] font-semibold text-gray-500 hover:bg-gray-100">قراءة الكل</button>}
                     {notifications.length > 0 && <button type="button" onClick={() => updateNotifications(() => [])} className="cursor-pointer rounded-lg px-2 py-1.5 text-[10px] font-semibold text-red-600 hover:bg-red-50">مسح</button>}
@@ -551,7 +554,8 @@ export default function AdminDashboard() {
                     <span className="flex items-start gap-2.5"><span className={`mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full ${notification.read ? "bg-gray-100 text-gray-500" : "bg-amber-100 text-amber-700"}`}><ShoppingBag size={15} /></span><span className="min-w-0 flex-1"><span className="flex items-center justify-between gap-2"><span className="text-xs font-bold">طلب جديد #{notification.code}</span>{!notification.read && <span className="h-2 w-2 shrink-0 rounded-full bg-amber-500" />}</span><span className="mt-1 block truncate text-xs text-gray-600">{notification.customerName} · {formatNumber(notification.itemCount)} منتجات</span><span className="mt-1 block text-[11px] font-semibold text-emerald-700">{new Intl.NumberFormat("ar-SA", { maximumFractionDigits: 2 }).format(notification.total)} ر.س</span><span className="mt-1 block text-[10px] text-gray-400">{new Date(notification.createdAt || notification.receivedAt).toLocaleString("ar-SA", { dateStyle: "short", timeStyle: "short" })}</span></span></span>
                   </button>
                 </li>)}</ul> : <div className="px-5 py-10 text-center"><Bell size={23} className="mx-auto text-gray-300" /><p className="mt-2 text-xs font-semibold text-gray-600">لا توجد إشعارات جديدة</p><p className="mt-1 text-[11px] text-gray-400">ستظهر الطلبات الجديدة هنا فور وصولها.</p></div>}
-              </section>}
+              </motion.section>}
+              </AnimatePresence>
             </div>
             <button type="button" onClick={toggleNotificationSound} aria-label={soundEnabled ? "إيقاف صوت إشعارات الطلبات" : "تفعيل صوت إشعارات الطلبات"} title={soundEnabled ? "إيقاف صوت الإشعارات" : "تفعيل صوت الإشعارات"} className={`hidden h-10 w-10 cursor-pointer place-items-center rounded-xl transition-colors hover:bg-white/10 sm:grid ${soundEnabled ? "text-white/75 hover:text-white" : "text-amber-300"}`}>{soundEnabled ? <Volume2 size={18} /> : <VolumeX size={18} />}</button>
             <div className="hidden text-left sm:block">

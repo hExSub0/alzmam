@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { ImagePlus, LoaderCircle, Save, Trash2 } from "lucide-react";
 import { useAuth } from "./AuthProvider";
+import { useToast } from "./ToastProvider";
 
 const initialBanners = [
   { src: "/images/banner-1.webp", alt: "دروع وهدايا زمام الجودة" },
@@ -13,35 +14,29 @@ const fieldClass = "mt-2 h-11 w-full rounded-xl border border-gray-200 px-3 text
 
 export default function AdminBanners() {
   const { request } = useAuth();
+  const showToast = useToast();
   const [banners, setBanners] = useState(initialBanners);
   const [savedBanners, setSavedBanners] = useState(initialBanners);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [toast, setToast] = useState(null);
   const isDirty = JSON.stringify(banners) !== JSON.stringify(savedBanners);
 
   useEffect(() => {
     request("/banners", { auth: false }).then(({ banners: current }) => {
       if (Array.isArray(current)) { setBanners(current); setSavedBanners(current); }
-    }).catch((error) => setToast({ type: "error", text: error.message })).finally(() => setLoading(false));
-  }, [request]);
-
-  useEffect(() => {
-    if (!toast) return undefined;
-    const timer = setTimeout(() => setToast(null), 3500);
-    return () => clearTimeout(timer);
-  }, [toast]);
+    }).catch((error) => showToast("error", error.message)).finally(() => setLoading(false));
+  }, [request, showToast]);
 
   const save = async () => {
-    setSaving(true); setToast(null);
+    setSaving(true);
     try {
       const result = await request("/admin/banners", {
         method: "PUT", body: JSON.stringify({ banners }),
       });
       setBanners(result.banners);
       setSavedBanners(result.banners);
-      setToast({ type: "success", text: "تم حفظ صور البانر بنجاح" });
-    } catch (error) { setToast({ type: "error", text: error.message }); }
+      showToast("success", "تم حفظ صور الغلاف بنجاح");
+    } catch (error) { showToast("error", error.message); }
     finally { setSaving(false); }
   };
 
@@ -49,7 +44,7 @@ export default function AdminBanners() {
 
   return <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm sm:p-7" dir="rtl">
     <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-      <div><h2 className="text-lg font-bold">صور البانر الرئيسي</h2><p className="mt-1 text-sm text-gray-500">أضف رابط صورة HTTPS أو مسار صورة من المتجر، وسيظهر ترتيبها في العرض.</p></div>
+      <div><h2 className="text-lg font-bold">صور الغلاف الرئيسي</h2><p className="mt-1 text-sm text-gray-500">أضف رابط صورة HTTPS أو مسار صورة من المتجر، وسيظهر ترتيبها في العرض.</p></div>
       <div className="flex items-center gap-2">
         <button type="button" onClick={() => setBanners((current) => [...current, { src: "", alt: "" }])} className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-gray-200 px-4 py-2.5 text-sm font-semibold"><ImagePlus size={17} /> إضافة صورة</button>
         <button type="button" disabled={!isDirty || saving} onClick={save} className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl bg-emerald-700 px-4 text-sm font-bold text-white transition-colors hover:bg-emerald-800 disabled:cursor-not-allowed disabled:bg-gray-300"><Save size={16} />{saving ? "جارٍ الحفظ…" : "حفظ التغييرات"}</button>
@@ -63,6 +58,5 @@ export default function AdminBanners() {
         {banner.src && <img src={banner.src} alt={banner.alt} className="col-span-full aspect-[16/5] w-full rounded-lg object-cover" />}
       </div>)}
     </div>
-    {toast && <div role={toast.type === "error" ? "alert" : "status"} className={`fixed left-5 top-5 z-50 rounded-xl px-5 py-3 text-sm font-semibold text-white shadow-lg ${toast.type === "error" ? "bg-red-700" : "bg-emerald-700"}`}>{toast.text}</div>}
   </section>;
 }

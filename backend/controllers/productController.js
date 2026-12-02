@@ -97,7 +97,13 @@ const getPublicProduct = async (req, res) => {
     throw new AppError(404, "لم يتم العثور على المنتج.", "PRODUCT_NOT_FOUND");
   }
 
-  res.json({ product: formatProduct(product) });
+  const section = await Section.findById(product.section).select("_id name slug").lean();
+  res.json({
+    product: {
+      ...formatProduct(product),
+      sectionDetails: section ? { id: String(section._id), name: section.name, slug: section.slug } : null,
+    },
+  });
 };
 
 const listAdminProducts = async (_req, res) => {

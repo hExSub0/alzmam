@@ -1,11 +1,13 @@
 'use client';
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { useCart } from "./CartProvider";
 import { useAuth } from "./AuthProvider";
 import { useFavorites } from "./FavoritesProvider";
+import { useToast } from "./ToastProvider";
 import { getProductPrice, getProductStartingPrice } from "../lib/productApi";
 import {
   Check, ChevronDown, ChevronLeft, ChevronRight, FileText, Heart, Link2, LoaderCircle, MessageSquare,
@@ -70,6 +72,7 @@ export default function ProductDetails({ product }) {
   const router = useRouter();
   const { addItem } = useCart();
   const { user, request } = useAuth();
+  const showToast = useToast();
   const { favoriteIds, pendingProductIds, toggleFavorite } = useFavorites();
   const isFavorite = favoriteIds.has(product.id);
   const [quantity, setQuantity] = useState(1);
@@ -78,7 +81,6 @@ export default function ProductDetails({ product }) {
   const [attachmentError, setAttachmentError] = useState("");
   const [note, setNote] = useState("");
   const [copied, setCopied] = useState(false);
-  const [added, setAdded] = useState(false);
   const [showNote, setShowNote] = useState(false);
   const [activeImage, setActiveImage] = useState(0);
   const [openOption, setOpenOption] = useState(null);
@@ -86,7 +88,6 @@ export default function ProductDetails({ product }) {
   const [optionsError, setOptionsError] = useState(false);
   const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(false);
   const copiedTimeout = useRef(null);
-  const addedTimeout = useRef(null);
   const gallery = product.gallery?.length ? product.gallery : [product.image].filter(Boolean);
   const description = product.description || "";
   const shouldShowReadMore = description.length > 200;
@@ -98,12 +99,12 @@ export default function ProductDetails({ product }) {
 
   useEffect(() => () => {
     window.clearTimeout(copiedTimeout.current);
-    window.clearTimeout(addedTimeout.current);
   }, []);
 
   const handleShare = () => {
     navigator.clipboard?.writeText(window.location.href).catch(() => {});
     setCopied(true);
+    showToast("success", "تم نسخ رابط المنتج.");
     window.clearTimeout(copiedTimeout.current);
     copiedTimeout.current = window.setTimeout(() => setCopied(false), 3000);
   };
@@ -115,9 +116,7 @@ export default function ProductDetails({ product }) {
       return false;
     }
     addItem(product, quantity, selectedOptions, selectedPrice, { note, attachments });
-    setAdded(true);
-    window.clearTimeout(addedTimeout.current);
-    addedTimeout.current = window.setTimeout(() => setAdded(false), 2000);
+    showToast("success", "تمت إضافة المنتج إلى السلة.");
     return true;
   };
 
@@ -146,9 +145,9 @@ export default function ProductDetails({ product }) {
   return (
     <main className="mx-auto w-full max-w-[1280px] px-4 py-6 sm:px-6 lg:py-8" dir="rtl">
       <nav aria-label="مسار التنقل" className="mb-6 flex flex-wrap items-center gap-2 text-xs text-gray-600">
-        <a href="/" className="transition-colors hover:text-gray-950">الرئيسية</a>
+        <Link href="/" className="transition-colors hover:text-gray-950">الرئيسية</Link>
         <ChevronLeft size={13} />
-        <a href="/" className="transition-colors hover:text-gray-950">الدروع التذكارية</a>
+        {product.sectionDetails?.name ? <Link href={`/products?section=${encodeURIComponent(product.sectionDetails.slug || product.sectionDetails.id)}`} className="transition-colors hover:text-gray-950">{product.sectionDetails.name}</Link> : <span className="text-gray-500">الدروع التذكارية</span>}
         <ChevronLeft size={13} />
         <span className="text-gray-800">{product.name}</span>
       </nav>
@@ -206,20 +205,6 @@ export default function ProductDetails({ product }) {
                 {copied ? <Check size={18} /> : <Share2 size={17} />}
               </button>
               <AnimatePresence>
-                {copied && (
-                  <motion.span
-                    role="status"
-                    dir="ltr"
-                    initial={{ opacity: 0, y: 8, scale: 0.9, x: "-50%" }}
-                    animate={{ opacity: 1, y: 0, scale: 1, x: "-50%" }}
-                    exit={{ opacity: 0, y: 4, scale: 0.94, x: "-50%" }}
-                    transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-                    className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-2 whitespace-nowrap rounded-md bg-gray-900 px-2.5 py-1 text-xs font-medium text-white shadow-lg"
-                  >
-                    Copied!
-                    <span aria-hidden="true" className="absolute left-1/2 top-full -translate-x-1/2 border-x-[6px] border-t-[6px] border-x-transparent border-t-gray-900" />
-                  </motion.span>
-                )}
               </AnimatePresence>
             </div>
           </div>
@@ -283,8 +268,8 @@ export default function ProductDetails({ product }) {
             </div>
             <div className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-2">
               <button type="button" disabled={isUploadingAttachments} onClick={() => { if (addSelectedProduct()) router.push("/cart"); }} className="min-h-11 cursor-pointer rounded-full border border-[#1D1F1F] px-4 py-2 text-sm font-bold text-[#1D1F1F] transition-colors hover:bg-[#1D1F1F]/10 disabled:cursor-wait disabled:opacity-60">اشتر الآن</button>
-              <button type="button" disabled={isUploadingAttachments} onClick={addSelectedProduct} aria-live="polite" className={`flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full border px-4 py-2 text-sm font-bold text-white transition-colors disabled:cursor-wait disabled:opacity-60 ${added ? "border-green-600 bg-green-600 hover:bg-green-600" : "border-[#1D1F1F] bg-[#1D1F1F] hover:bg-[#343838]"}`}>
-                {added ? <Check size={16} /> : <ShoppingCart size={16} />}{added ? "تمت الإضافة إلى السلة" : "أضف إلى السلة"}
+              <button type="button" disabled={isUploadingAttachments} onClick={addSelectedProduct} className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full border border-[#1D1F1F] bg-[#1D1F1F] px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-[#343838] disabled:cursor-wait disabled:opacity-60">
+                <ShoppingCart size={16} />أضف إلى السلة
               </button>
             </div>
           </section>
