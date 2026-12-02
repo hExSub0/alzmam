@@ -95,6 +95,9 @@ export default function ProductDetails({ product }) {
     ? description.slice(0, 200)
     : description;
   const selectedPrice = getProductPrice(product, selectedOptions);
+  const productSectionId = typeof product.section === "object" ? product.section?._id : product.section;
+  const sectionTarget = product.sectionDetails?.slug || product.sectionDetails?.id || productSectionId || "الدروع-التذكارية";
+  const sectionLabel = product.sectionDetails?.name || "الدروع التذكارية";
   const selectImage = (step) => setActiveImage((index) => (index + step + gallery.length) % gallery.length);
 
   useEffect(() => () => {
@@ -147,7 +150,7 @@ export default function ProductDetails({ product }) {
       <nav aria-label="مسار التنقل" className="mb-6 flex flex-wrap items-center gap-2 text-xs text-gray-600">
         <Link href="/" className="transition-colors hover:text-gray-950">الرئيسية</Link>
         <ChevronLeft size={13} />
-        {product.sectionDetails?.name ? <Link href={`/products?section=${encodeURIComponent(product.sectionDetails.slug || product.sectionDetails.id)}`} className="transition-colors hover:text-gray-950">{product.sectionDetails.name}</Link> : <span className="text-gray-500">الدروع التذكارية</span>}
+        <Link href={`/products?section=${encodeURIComponent(sectionTarget)}`} className="transition-colors hover:text-gray-950">{sectionLabel}</Link>
         <ChevronLeft size={13} />
         <span className="text-gray-800">{product.name}</span>
       </nav>

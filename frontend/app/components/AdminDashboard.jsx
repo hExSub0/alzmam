@@ -525,7 +525,7 @@ export default function AdminDashboard() {
       <header className="bg-[#1D1F1F] text-white shadow-[0_4px_18px_rgba(0,0,0,0.12)]">
         <div className="mx-auto flex min-h-[76px] max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
           <Link href="/" className="flex items-center gap-3">
-            <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-xl bg-white p-0.5">
+            <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-xl bg-transparent">
               <Image src="/images/logo-alzmam.png" alt="شعار زمام الجودة" width={44} height={44} className="h-full w-full object-contain" priority />
             </span>
             <span>
