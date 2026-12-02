@@ -23,8 +23,15 @@ function AccountAvatar() {
   );
 }
 
+const getParentSectionId = (section) => {
+  const parentSection = section.parentSection;
+  if (!parentSection) return "";
+  return String(typeof parentSection === "object" ? parentSection._id || parentSection.id || "" : parentSection);
+};
+
 export default function Header() {
   const [sections, setSections] = useState([]);
+  const [openDesktopSectionId, setOpenDesktopSectionId] = useState(null);
   const [authMode, setAuthMode] = useState(null);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [expandedMobileSection, setExpandedMobileSection] = useState(null);
@@ -32,10 +39,10 @@ export default function Header() {
   const accountMenuRef = useRef(null);
   const { itemCount } = useCart();
   const { user, logout } = useAuth();
-  const topLevelSections = sections.filter((section) => !section.parentSection);
+  const topLevelSections = sections.filter((section) => !getParentSectionId(section));
   const childrenByParent = sections.reduce((groups, section) => {
-    if (section.parentSection) {
-      const parentId = String(section.parentSection);
+    const parentId = getParentSectionId(section);
+    if (parentId) {
       groups[parentId] = [...(groups[parentId] || []), section];
     }
     return groups;
@@ -98,13 +105,14 @@ export default function Header() {
           <nav aria-label="التنقل الرئيسي" className="hidden lg:flex items-center gap-0">
           {topLevelSections.map((section) => {
             const children = childrenByParent[String(section._id)] || [];
-            return <div key={section._id} className="group relative py-3">
-              <Link href={sectionHref(section)} aria-haspopup={children.length ? "menu" : undefined} className="flex cursor-pointer items-center gap-1 rounded-md px-3 py-2 text-sm whitespace-nowrap text-gray-700 transition-colors duration-300 hover:text-gray-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b69a68]">
-                {section.name}{children.length > 0 && <ChevronDown size={14} className="transition-transform duration-200 group-hover:rotate-180 group-focus-within:rotate-180" />}
+            const isOpen = openDesktopSectionId === String(section._id);
+            return <div key={section._id} className="relative py-3" onMouseEnter={() => children.length && setOpenDesktopSectionId(String(section._id))} onMouseLeave={() => setOpenDesktopSectionId(null)} onFocus={() => children.length && setOpenDesktopSectionId(String(section._id))} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setOpenDesktopSectionId(null); }}>
+              <Link href={sectionHref(section)} aria-haspopup={children.length ? "menu" : undefined} aria-expanded={children.length ? isOpen : undefined} className="flex cursor-pointer items-center gap-1 rounded-md px-3 py-2 text-sm whitespace-nowrap text-gray-700 transition-colors duration-300 hover:text-gray-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b69a68]">
+                {section.name}{children.length > 0 && <motion.span animate={{ rotate: isOpen ? 180 : 0 }} transition={{ duration: 0.18 }}><ChevronDown size={14} /></motion.span>}
               </Link>
-              {children.length > 0 && <div role="menu" className="invisible absolute right-0 top-full z-[60] min-w-48 translate-y-1 rounded-xl border border-gray-100 bg-white p-2 opacity-0 shadow-xl transition-[opacity,transform,visibility] duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100">
+              <AnimatePresence initial={false}>{children.length > 0 && isOpen && <motion.div role="menu" initial={{ opacity: 0, y: 8, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 5, scale: 0.98 }} transition={{ duration: 0.16, ease: "easeOut" }} className="absolute right-0 top-full z-[60] min-w-48 origin-top rounded-xl border border-gray-100 bg-white p-2 shadow-xl">
                 {children.map((child) => <Link key={child._id} role="menuitem" href={sectionHref(child)} className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm text-gray-700 transition-colors hover:bg-gray-50 hover:text-[#8e703e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b69a68]"><span className="h-1.5 w-1.5 rounded-full bg-[#b69a68]" />{child.name}</Link>)}
-              </div>}
+              </motion.div>}</AnimatePresence>
             </div>;
           })}
           </nav>
