@@ -8,11 +8,17 @@ const path = require("node:path");
 const slugify = (value) => value.normalize("NFKC").toLocaleLowerCase()
   .replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "");
 
+const serializeSection = (section) => {
+  const sectionData = typeof section.toObject === "function" ? section.toObject() : section;
+  const parentId = sectionData.parentSection?._id || sectionData.parentSection;
+  return { ...sectionData, parentSection: parentId ? String(parentId) : null };
+};
+
 const listPublicSections = async (_req, res) => {
   const sections = await Section.find({ isActive: true }).sort({ sortOrder: 1, createdAt: 1 }).lean();
   const activeIds = new Set(sections.map((section) => String(section._id)));
   const visibleSections = sections.filter((section) => !section.parentSection || activeIds.has(String(section.parentSection)));
-  res.set("Cache-Control", "no-store").json({ sections: visibleSections });
+  res.set("Cache-Control", "no-store").json({ sections: visibleSections.map(serializeSection) });
 };
 
 const validateParent = async (parentId, sectionId = null) => {
@@ -28,7 +34,7 @@ const validateParent = async (parentId, sectionId = null) => {
 
 const listAdminSections = async (_req, res) => {
   const sections = await Section.find().sort({ sortOrder: 1, createdAt: 1 }).lean();
-  res.json({ sections });
+  res.json({ sections: sections.map(serializeSection) });
 };
 
 const isSafeUrl = (url) => !url || (url.startsWith("/") && !url.startsWith("//")) || /^https:\/\//i.test(url);
@@ -55,7 +61,7 @@ const createSection = async (req, res) => {
   if (await Section.exists({ slug })) throw new AppError(409, "A section with this name already exists.", "SECTION_EXISTS");
   const bannerSrc = await saveBannerImage(req.sectionBannerFile) || banner.src;
   const section = await Section.create({ name, slug, parentSection, banner: { ...banner, src: bannerSrc }, sortOrder });
-  res.status(201).json({ section });
+  res.status(201).json({ section: serializeSection(section) });
 };
 
 const updateSection = async (req, res) => {
@@ -71,7 +77,7 @@ const updateSection = async (req, res) => {
   const bannerSrc = await saveBannerImage(req.sectionBannerFile) || banner.src;
   Object.assign(section, { name, slug, parentSection, banner: { ...banner, src: bannerSrc }, sortOrder, isActive });
   await section.save();
-  res.json({ section });
+  res.json({ section: serializeSection(section) });
 };
 
 const deleteSection = async (req, res) => {

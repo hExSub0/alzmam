@@ -97,6 +97,12 @@ export default function AdminSections() {
       payload.append("payload", JSON.stringify(form));
       if (bannerFile) payload.append("bannerImage", bannerFile);
       const response = await request(endpoint, { method: editingId ? "PATCH" : "POST", body: payload });
+      const savedParent = response.section.parentSection?._id || response.section.parentSection || "";
+      if (String(savedParent) !== String(form.parentSection || "")) {
+        await loadSections();
+        showToast("error", "لم يتم حفظ القسم الرئيسي. حدّث خادم المتجر ثم أعد المحاولة.");
+        return;
+      }
       setSections((current) => (editingId
         ? current.map((section) => section._id === editingId ? response.section : section)
         : [...current, response.section]).sort((a, b) => a.sortOrder - b.sortOrder));
