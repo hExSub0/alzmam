@@ -5,7 +5,7 @@ import { Check, GripVertical, ImagePlus, LoaderCircle, Pencil, Plus, Save, Trash
 import { useAuth } from "./AuthProvider";
 import { getProductImageUrl } from "../lib/productApi";
 
-const emptyForm = { name: "", banner: { src: "", alt: "", link: "" }, sortOrder: 0, isActive: true };
+const emptyForm = { name: "", parentSection: "", banner: { src: "", alt: "", link: "" }, sortOrder: 0, isActive: true };
 const fieldClass = "mt-2 h-11 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm outline-none focus:border-gray-500";
 const resolvePreview = (src) => src?.startsWith("/uploads/") ? getProductImageUrl(src) : src;
 
@@ -65,7 +65,7 @@ export default function AdminSections() {
   };
   const startEdit = (section) => {
     setEditingId(section._id);
-    setForm({ name: section.name, banner: { src: section.banner?.src || "", alt: section.banner?.alt || "", link: section.banner?.link || "" }, sortOrder: section.sortOrder || 0, isActive: section.isActive });
+    setForm({ name: section.name, parentSection: section.parentSection || "", banner: { src: section.banner?.src || "", alt: section.banner?.alt || "", link: section.banner?.link || "" }, sortOrder: section.sortOrder || 0, isActive: section.isActive });
     setBannerFile(null); setBannerPreview(resolvePreview(section.banner?.src || "")); setFileInputKey((key) => key + 1);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -100,6 +100,7 @@ export default function AdminSections() {
         method: "PATCH",
         body: JSON.stringify({
           name: section.name,
+          parentSection: section.parentSection || "",
           banner: section.banner || { src: "", alt: "", link: "" },
           sortOrder: section.sortOrder,
           isActive: section.isActive,
@@ -120,6 +121,7 @@ export default function AdminSections() {
       <div className="mb-5 flex items-center justify-between gap-3"><div><h2 className="text-lg font-bold">{editingId ? "تعديل القسم" : "إنشاء قسم"}</h2><p className="mt-1 text-sm text-gray-500">أنشئ أقسام المتجر وأضف صورة عريضة تظهر قبل منتجات كل قسم.</p></div>{editingId && <button type="button" onClick={resetEditor} className="grid h-9 w-9 cursor-pointer place-items-center rounded-full hover:bg-gray-100" aria-label="إلغاء التعديل"><X size={18} /></button>}</div>
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="text-sm font-semibold text-gray-700">اسم القسم<input required minLength={2} maxLength={100} value={form.name} onChange={(event) => updateForm("name", event.target.value)} className={fieldClass} placeholder="مثال: الدروع التذكارية" /></label>
+        <label className="text-sm font-semibold text-gray-700">القسم الرئيسي<select value={form.parentSection} onChange={(event) => updateForm("parentSection", event.target.value)} className={fieldClass}><option value="">قسم رئيسي</option>{sections.filter((section) => !section.parentSection && section._id !== editingId).map((section) => <option key={section._id} value={section._id}>{section.name}</option>)}</select><span className="mt-1 block text-xs font-normal text-gray-500">اختر قسمًا رئيسيًا لإنشاء قسم فرعي يظهر تحته في الهيدر.</span></label>
         <div className="sm:col-span-2"><label htmlFor="section-banner-image" className="text-sm font-semibold text-gray-700">صورة بانر القسم</label><label htmlFor="section-banner-image" className="mt-2 flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-dashed border-gray-300 bg-gray-50 px-4 py-3 text-sm text-gray-600 transition hover:border-gray-500 hover:bg-gray-100"><Upload size={17} /><span className="font-semibold">{bannerFile?.name || (form.banner.src ? "اختيار صورة جديدة" : "رفع صورة")}</span><span className="mr-auto text-xs text-gray-400">JPG أو PNG أو WebP أو AVIF، حتى 5 MB</span></label><input key={fileInputKey} id="section-banner-image" type="file" accept="image/jpeg,image/png,image/webp,image/avif" onChange={(event) => chooseBannerFile(event.target.files?.[0])} className="sr-only" /></div>
         <label className="text-sm font-semibold text-gray-700 sm:col-span-2">الرابط عند الضغط على البانر<input dir="ltr" value={form.banner.link} onChange={(event) => updateForm("banner", { ...form.banner, link: event.target.value })} className={fieldClass} placeholder="/products أو https://example.com" /></label>
         <label className="text-sm font-semibold text-gray-700 sm:col-span-2">النص البديل للصورة<input value={form.banner.alt} onChange={(event) => updateForm("banner", { ...form.banner, alt: event.target.value })} className={fieldClass} /></label>

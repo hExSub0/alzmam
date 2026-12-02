@@ -38,7 +38,7 @@ export default function ProductSections() {
     return grouped;
   }, [products]);
   const displaySections = useMemo(() => [
-    ...sections,
+    ...sections.filter((section) => productsBySection.get(String(section._id))?.length || !sections.some((child) => String(child.parentSection || "") === String(section._id))),
     ...(productsBySection.get("")?.length ? [{ _id: "unassigned", name: "منتجات أخرى" }] : []),
   ], [sections, productsBySection]);
 

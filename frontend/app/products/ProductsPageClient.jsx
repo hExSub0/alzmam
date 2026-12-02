@@ -99,8 +99,12 @@ export default function ProductsPageClient({ initialSectionSlug = "" }) {
       const sectionId = String(product.section || product.sectionId || "");
       counts.set(sectionId, (counts.get(sectionId) || 0) + 1);
     }
+    for (const section of sections.filter((item) => !item.parentSection)) {
+      const childIds = sections.filter((item) => String(item.parentSection || "") === String(section._id)).map((item) => String(item._id));
+      if (childIds.length) counts.set(String(section._id), (counts.get(String(section._id)) || 0) + childIds.reduce((sum, id) => sum + (counts.get(id) || 0), 0));
+    }
     return counts;
-  }, [allProducts]);
+  }, [allProducts, sections]);
 
   const visibleSections = useMemo(() => {
     const matchingSections = sections.filter((section) => normalizeText(section.name).includes(normalizeText(categorySearch)));
@@ -108,8 +112,14 @@ export default function ProductsPageClient({ initialSectionSlug = "" }) {
   }, [sections, categorySearch, showAllSections]);
 
   const visibleProducts = useMemo(() => {
+    const childIds = selectedSection
+      ? sections.filter((section) => String(section.parentSection || "") === String(selectedSection._id)).map((section) => String(section._id))
+      : [];
     const sectionProducts = selectedSection
-      ? allProducts.filter((product) => String(product.section || product.sectionId || "") === String(selectedSection._id))
+      ? allProducts.filter((product) => {
+        const productSectionId = String(product.section || product.sectionId || "");
+        return productSectionId === String(selectedSection._id) || childIds.includes(productSectionId);
+      })
       : selectedSectionSlug
         ? []
         : allProducts;
@@ -124,7 +134,7 @@ export default function ProductsPageClient({ initialSectionSlug = "" }) {
       if (sortOrder === "name") return first.name.localeCompare(second.name, "ar");
       return 0;
     });
-  }, [allProducts, productSearch, selectedSection, selectedSectionSlug, sortOrder]);
+  }, [allProducts, productSearch, sections, selectedSection, selectedSectionSlug, sortOrder]);
 
   const selectSection = (section) => {
     const slug = section?.slug || "";

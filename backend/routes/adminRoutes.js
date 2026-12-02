@@ -25,6 +25,7 @@ router.get("/orders", asyncHandler(orderController.listAllOrders));
 router.patch("/orders/:id/status", validate(schemas.id, "params"), validate(schemas.orderStatus), asyncHandler(orderController.updateOrderStatus));
 const sectionPayload = Joi.object({
   name: Joi.string().trim().min(2).max(100).required(),
+  parentSection: Joi.string().hex().length(24).allow(null, ""),
   banner: Joi.object({
     src: Joi.string().trim().allow("").max(2048).default(""),
     alt: Joi.string().trim().allow("").max(160).default(""),

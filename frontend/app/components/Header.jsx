@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { Bell, Heart, LayoutDashboard, LogOut, Menu, Package, ShoppingCart, User, X } from "lucide-react";
+import { Bell, ChevronDown, Heart, LayoutDashboard, LogOut, Menu, Package, ShoppingCart, User, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useCart } from "./CartProvider";
 import { AnimatePresence, motion } from "framer-motion";
@@ -27,10 +27,20 @@ export default function Header() {
   const [sections, setSections] = useState([]);
   const [authMode, setAuthMode] = useState(null);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [expandedMobileSection, setExpandedMobileSection] = useState(null);
   const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
   const accountMenuRef = useRef(null);
   const { itemCount } = useCart();
   const { user, logout } = useAuth();
+  const topLevelSections = sections.filter((section) => !section.parentSection);
+  const childrenByParent = sections.reduce((groups, section) => {
+    if (section.parentSection) {
+      const parentId = String(section.parentSection);
+      groups[parentId] = [...(groups[parentId] || []), section];
+    }
+    return groups;
+  }, {});
+  const sectionHref = (section) => `/products?section=${encodeURIComponent(section.slug || section._id)}`;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -86,15 +96,17 @@ export default function Header() {
 
           {/* ── القائمة بجانب اللوجو ── */}
           <nav aria-label="التنقل الرئيسي" className="hidden lg:flex items-center gap-0">
-          {sections.map((section) => (
-            <Link
-              key={section._id}
-              href={`/products?section=${encodeURIComponent(section.slug || section._id)}`}
-              className="cursor-pointer rounded-md px-3 py-2 text-sm whitespace-nowrap text-gray-700 transition-colors duration-300 hover:text-gray-950"
-            >
-              {section.name}
-            </Link>
-          ))}
+          {topLevelSections.map((section) => {
+            const children = childrenByParent[String(section._id)] || [];
+            return <div key={section._id} className="group relative py-3">
+              <Link href={sectionHref(section)} aria-haspopup={children.length ? "menu" : undefined} className="flex cursor-pointer items-center gap-1 rounded-md px-3 py-2 text-sm whitespace-nowrap text-gray-700 transition-colors duration-300 hover:text-gray-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b69a68]">
+                {section.name}{children.length > 0 && <ChevronDown size={14} className="transition-transform duration-200 group-hover:rotate-180 group-focus-within:rotate-180" />}
+              </Link>
+              {children.length > 0 && <div role="menu" className="invisible absolute right-0 top-full z-[60] min-w-48 translate-y-1 rounded-xl border border-gray-100 bg-white p-2 opacity-0 shadow-xl transition-[opacity,transform,visibility] duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100">
+                {children.map((child) => <Link key={child._id} role="menuitem" href={sectionHref(child)} className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm text-gray-700 transition-colors hover:bg-gray-50 hover:text-[#8e703e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b69a68]"><span className="h-1.5 w-1.5 rounded-full bg-[#b69a68]" />{child.name}</Link>)}
+              </div>}
+            </div>;
+          })}
           </nav>
         </div>
 
@@ -219,11 +231,19 @@ export default function Header() {
           >
             <p className="px-1 pb-2 text-xs font-semibold text-gray-400">تصفح الأقسام</p>
             <div className="divide-y divide-gray-100">
-              {sections.map((section) => (
-                <Link key={section._id} href={`/products?section=${encodeURIComponent(section.slug || section._id)}`} onClick={() => setIsMobileMenuOpen(false)} className="flex min-h-12 cursor-pointer items-center gap-3 py-3 text-sm text-gray-700 hover:text-black">
-                  <span>{section.name}</span>
-                </Link>
-              ))}
+              {topLevelSections.map((section) => {
+                const children = childrenByParent[String(section._id)] || [];
+                const isExpanded = expandedMobileSection === String(section._id);
+                return <div key={section._id} className="py-1">
+                  <div className="flex min-h-12 items-center justify-between gap-3">
+                    <Link href={sectionHref(section)} onClick={() => setIsMobileMenuOpen(false)} className="flex min-h-12 flex-1 cursor-pointer items-center py-3 text-sm text-gray-700 hover:text-black">{section.name}</Link>
+                    {children.length > 0 && <button type="button" aria-label={`عرض أقسام ${section.name}`} aria-expanded={isExpanded} onClick={() => setExpandedMobileSection(isExpanded ? null : String(section._id))} className="grid h-10 w-10 cursor-pointer place-items-center rounded-lg text-gray-500 hover:bg-gray-50"><motion.span animate={{ rotate: isExpanded ? 180 : 0 }} transition={{ duration: 0.16 }}><ChevronDown size={17} /></motion.span></button>}
+                  </div>
+                  <AnimatePresence initial={false}>{children.length > 0 && isExpanded && <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.18 }} className="overflow-hidden border-r border-gray-200 pr-3">
+                    {children.map((child) => <Link key={child._id} href={sectionHref(child)} onClick={() => setIsMobileMenuOpen(false)} className="flex min-h-10 cursor-pointer items-center py-2 text-sm text-gray-600 hover:text-[#8e703e]">{child.name}</Link>)}
+                  </motion.div>}</AnimatePresence>
+                </div>;
+              })}
             </div>
           </motion.nav>
         )}
