@@ -11,14 +11,15 @@ import TopHeader from "../components/TopHeader";
 import { useAuth } from "../components/AuthProvider";
 import { useCart } from "../components/CartProvider";
 import { useFavorites } from "../components/FavoritesProvider";
-import { API_BASE_URL, getProductStartingPrice, normalizeProduct } from "../lib/productApi";
+import { API_BASE_URL, normalizeProduct } from "../lib/productApi";
 import QuickAddButton from "../components/QuickAddButton";
 
 const normalizeText = (value) => String(value || "")
   .normalize("NFKC")
   .replace(/[\u064B-\u065F\u0670]/g, "")
-  .replace(/[أإآ]/g, "ا")
-  .replace(/ى/g, "ي")
+  .replace(/[\u0623\u0625\u0622\u0671]/g, "\u0627")
+  .replace(/\u0649/g, "\u064A")
+  .replace(/\u0629/g, "\u0647")
   .toLocaleLowerCase("ar");
 
 const sortOptions = [
@@ -33,6 +34,9 @@ export default function ProductsPageClient({ initialSectionSlug = "" }) {
   const [allProducts, setAllProducts] = useState([]);
   const [sections, setSections] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [totalProducts, setTotalProducts] = useState(0);
+  const [page, setPage] = useState(1);
+  const pageSize = 24;
   const [errorMessage, setErrorMessage] = useState("");
   const [selectedSectionSlug, setSelectedSectionSlug] = useState(initialSectionSlug);
   const [categorySearch, setCategorySearch] = useState("");
@@ -63,28 +67,38 @@ export default function ProductsPageClient({ initialSectionSlug = "" }) {
 
   useEffect(() => {
     const controller = new AbortController();
-
-    Promise.all([
-      fetch(`${API_BASE_URL}/products`, { signal: controller.signal, cache: "no-store" }),
-      fetch(`${API_BASE_URL}/sections`, { signal: controller.signal, cache: "no-store" }),
-    ])
-      .then(async ([productResponse, sectionResponse]) => {
-        const productPayload = await productResponse.json();
-        const sectionPayload = await sectionResponse.json();
-        if (!productResponse.ok) throw new Error(productPayload?.error?.message || "تعذر تحميل المنتجات.");
-        if (!sectionResponse.ok) throw new Error(sectionPayload?.error?.message || "تعذر تحميل الأقسام.");
-        setAllProducts((productPayload.products || []).map(normalizeProduct));
-        setSections(sectionPayload.sections || []);
+    fetch(`${API_BASE_URL}/sections`, { signal: controller.signal, cache: "no-store" })
+      .then(async (response) => {
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload?.error?.message || "Unable to load sections.");
+        setSections(payload.sections || []);
       })
-      .catch((error) => {
-        if (error.name !== "AbortError") setErrorMessage(error.message || "تعذر تحميل المنتجات.");
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setIsLoading(false);
-      });
-
+      .catch((error) => { if (error.name !== "AbortError") setErrorMessage(error.message); });
     return () => controller.abort();
   }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      setIsLoading(true);
+      setErrorMessage("");
+      const params = new URLSearchParams({ page: String(page), limit: String(pageSize), sort: sortOrder });
+      if (selectedSectionSlug) params.set("section", selectedSectionSlug);
+      if (productSearch.trim()) params.set("q", productSearch.trim());
+      try {
+        const response = await fetch(`${API_BASE_URL}/products?${params}`, { signal: controller.signal, cache: "no-store" });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload?.error?.message || "Unable to load products.");
+        setAllProducts((payload.products || []).map(normalizeProduct));
+        setTotalProducts(payload.pagination?.total || 0);
+      } catch (error) {
+        if (error.name !== "AbortError") setErrorMessage(error.message || "Unable to load products.");
+      } finally {
+        if (!controller.signal.aborted) setIsLoading(false);
+      }
+    }, productSearch.trim() ? 250 : 0);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [page, pageSize, productSearch, selectedSectionSlug, sortOrder]);
 
   const selectedSection = sections.find((section) => section.slug === selectedSectionSlug || String(section._id) === selectedSectionSlug);
 
@@ -93,52 +107,17 @@ export default function ProductsPageClient({ initialSectionSlug = "" }) {
     document.title = `${pageTitle} | زمام الجودة للدعاية والإعلان`;
   }, [selectedSection?.name]);
 
-  const sectionCounts = useMemo(() => {
-    const counts = new Map();
-    for (const product of allProducts) {
-      const sectionId = String(product.section || product.sectionId || "");
-      counts.set(sectionId, (counts.get(sectionId) || 0) + 1);
-    }
-    for (const section of sections.filter((item) => !item.parentSection)) {
-      const childIds = sections.filter((item) => String(item.parentSection || "") === String(section._id)).map((item) => String(item._id));
-      if (childIds.length) counts.set(String(section._id), (counts.get(String(section._id)) || 0) + childIds.reduce((sum, id) => sum + (counts.get(id) || 0), 0));
-    }
-    return counts;
-  }, [allProducts, sections]);
-
   const visibleSections = useMemo(() => {
     const matchingSections = sections.filter((section) => normalizeText(section.name).includes(normalizeText(categorySearch)));
     return showAllSections || categorySearch ? matchingSections : matchingSections.slice(0, 8);
   }, [sections, categorySearch, showAllSections]);
 
-  const visibleProducts = useMemo(() => {
-    const childIds = selectedSection
-      ? sections.filter((section) => String(section.parentSection || "") === String(selectedSection._id)).map((section) => String(section._id))
-      : [];
-    const sectionProducts = selectedSection
-      ? allProducts.filter((product) => {
-        const productSectionId = String(product.section || product.sectionId || "");
-        return productSectionId === String(selectedSection._id) || childIds.includes(productSectionId);
-      })
-      : selectedSectionSlug
-        ? []
-        : allProducts;
-    const query = normalizeText(productSearch.trim());
-    const filtered = query
-      ? sectionProducts.filter((product) => normalizeText(`${product.name} ${product.description}`).includes(query))
-      : sectionProducts;
-
-    return [...filtered].sort((first, second) => {
-      if (sortOrder === "price-asc") return getProductStartingPrice(first) - getProductStartingPrice(second);
-      if (sortOrder === "price-desc") return getProductStartingPrice(second) - getProductStartingPrice(first);
-      if (sortOrder === "name") return first.name.localeCompare(second.name, "ar");
-      return 0;
-    });
-  }, [allProducts, productSearch, sections, selectedSection, selectedSectionSlug, sortOrder]);
+  const visibleProducts = allProducts;
 
   const selectSection = (section) => {
     const slug = section?.slug || "";
     setSelectedSectionSlug(slug);
+    setPage(1);
     router.push(slug ? `/products?section=${encodeURIComponent(slug)}` : "/products");
   };
 
@@ -166,12 +145,11 @@ export default function ProductsPageClient({ initialSectionSlug = "" }) {
             </label>
             <div className="mt-4 space-y-1">
               <button type="button" onClick={() => selectSection(null)} className={`flex min-h-9 w-full cursor-pointer items-center justify-between gap-3 rounded-md px-2 text-right text-sm transition hover:bg-gray-50 ${!selectedSectionSlug ? "font-semibold text-gray-900" : "text-gray-600"}`}>
-                <span>جميع المنتجات</span><span className="text-xs text-gray-400">{allProducts.length}</span>
+                <span>جميع المنتجات</span><span className="text-xs text-gray-400">{totalProducts}</span>
               </button>
               {visibleSections.map((section) => (
                 <button key={section._id} type="button" onClick={() => selectSection(section)} aria-pressed={selectedSectionSlug === section.slug || selectedSectionSlug === String(section._id)} className={`flex min-h-9 w-full cursor-pointer items-center justify-between gap-3 rounded-md px-2 text-right text-sm transition hover:bg-gray-50 ${selectedSectionSlug === section.slug || selectedSectionSlug === String(section._id) ? "font-semibold text-[#8e703e]" : "text-gray-600"}`}>
                   <span className="flex min-w-0 items-center gap-2"><span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${selectedSectionSlug === section.slug || selectedSectionSlug === String(section._id) ? "border-[#ad8b52] bg-[#ad8b52]" : "border-gray-300"}`}>{(selectedSectionSlug === section.slug || selectedSectionSlug === String(section._id)) && <Check size={12} strokeWidth={3} className="text-white" />}</span><span className="truncate">{section.name}</span></span>
-                  <span className="shrink-0 text-xs text-gray-400">{sectionCounts.get(String(section._id)) || 0}</span>
                 </button>
               ))}
               {!visibleSections.length && <p className="px-2 py-3 text-sm text-gray-400">لا توجد فئات مطابقة.</p>}
@@ -187,13 +165,13 @@ export default function ProductsPageClient({ initialSectionSlug = "" }) {
             <div className="mb-5 flex flex-col gap-4 rounded-xl border border-gray-100 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-5">
               <div>
                 <h1 className="text-xl font-bold text-gray-900 sm:text-2xl">{selectedSection?.name || (selectedSectionSlug ? "القسم غير موجود" : "جميع المنتجات")}</h1>
-                {!isLoading && <p className="mt-1 text-sm text-gray-500">{selectedSection?.name || !selectedSectionSlug ? `${visibleProducts.length} منتج` : "تحقق من رابط القسم."}</p>}
+                {!isLoading && <p className="mt-1 text-sm text-gray-500">{selectedSection?.name || !selectedSectionSlug ? `${totalProducts} منتج` : "تحقق من رابط القسم."}</p>}
               </div>
               <div className="flex flex-col gap-3 sm:flex-row">
                 <label className="relative min-w-0 sm:w-64">
                   <span className="sr-only">ابحث في المنتجات</span>
                   <Search size={15} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-gray-400" />
-                  <input value={productSearch} onChange={(event) => setProductSearch(event.target.value)} placeholder="ابحث في المنتجات" className="h-10 w-full rounded-lg border border-gray-200 bg-white pr-9 pl-3 text-sm outline-none transition focus:border-[#b69a68]" />
+                  <input value={productSearch} onChange={(event) => { setProductSearch(event.target.value); setPage(1); }} placeholder="ابحث في المنتجات" className="h-10 w-full rounded-lg border border-gray-200 bg-white pr-9 pl-3 text-sm outline-none transition focus:border-[#b69a68]" />
                 </label>
                 <div className="flex items-center gap-2 text-sm text-gray-500">
                   <span className="shrink-0">ترتيب حسب</span>
@@ -251,6 +229,11 @@ export default function ProductsPageClient({ initialSectionSlug = "" }) {
                 ))}
               </div>
             )}
+            {!isLoading && totalProducts > pageSize && <nav aria-label="Product pages" className="mt-7 flex items-center justify-center gap-4">
+              <button type="button" disabled={page <= 1} onClick={() => setPage((current) => Math.max(1, current - 1))} className="rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm disabled:opacity-40">{"\u0627\u0644\u0633\u0627\u0628\u0642"}</button>
+              <span className="text-sm text-gray-500">{page} / {Math.ceil(totalProducts / pageSize)}</span>
+              <button type="button" disabled={page >= Math.ceil(totalProducts / pageSize)} onClick={() => setPage((current) => current + 1)} className="rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm disabled:opacity-40">{"\u0627\u0644\u062a\u0627\u0644\u064a"}</button>
+            </nav>}
           </section>
         </div>
       </main>

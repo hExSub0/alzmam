@@ -7,14 +7,13 @@ import Link from "next/link";
 import { ArrowUpLeft, Search, X } from "lucide-react";
 import { API_BASE_URL, normalizeProduct } from "../lib/productApi";
 
-const searchChips = ["دروع كريستال", "مجسمات", "هدايا تذكارية", "دروع فاخرة"];
-
 function normalizeSearch(value) {
   return value
     .normalize("NFKC")
     .replace(/[\u064B-\u065F\u0670]/g, "")
-    .replace(/[أإآ]/g, "ا")
-    .replace(/ى/g, "ي")
+    .replace(/[\u0623\u0625\u0622\u0671]/g, "\u0627")
+    .replace(/\u0649/g, "\u064A")
+    .replace(/\u0629/g, "\u0647")
     .toLocaleLowerCase("ar");
 }
 
@@ -22,33 +21,36 @@ export default function TopHeader() {
   const [searchQuery, setSearchQuery] = useState("");
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [products, setProducts] = useState([]);
+  const [sections, setSections] = useState([]);
   const searchInputRef = useRef(null);
   const router = useRouter();
   const normalizedQuery = normalizeSearch(searchQuery.trim());
   useEffect(() => {
     const controller = new AbortController();
-    fetch(`${API_BASE_URL}/products`, { signal: controller.signal, cache: "no-store" })
-      .then((response) => response.json())
-      .then((payload) => setProducts((payload.products || []).map(normalizeProduct)))
-      .catch((error) => {
-        if (error.name !== "AbortError") setProducts([]);
-      });
+    fetch(`${API_BASE_URL}/sections`, { signal: controller.signal, cache: "no-store" })
+      .then((response) => response.ok ? response.json() : { sections: [] })
+      .then((payload) => setSections(payload.sections || []))
+      .catch((error) => { if (error.name !== "AbortError") setSections([]); });
     return () => controller.abort();
   }, []);
 
-  const filteredProducts = useMemo(() => {
-    if (!normalizedQuery) return products.slice(0, 5);
-    if (["دروع كريستال", "مجسمات", "هدايا تذكارية", "دروع فاخرة"].includes(searchQuery.trim())) {
-      const categoryWords = {
-        "دروع كريستال": ["درع", "كريستال"],
-        "مجسمات": ["مجسم"],
-        "هدايا تذكارية": ["مجسم", "درع"],
-        "دروع فاخرة": ["درع", "فاخر"],
-      }[searchQuery.trim()];
-      return products.filter((product) => categoryWords.some((word) => normalizeSearch(product.name).includes(normalizeSearch(word))));
-    }
-    return products.filter((product) => normalizeSearch(`${product.name} ${product.description}`).includes(normalizedQuery));
-  }, [normalizedQuery, searchQuery, products]);
+  useEffect(() => {
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      const params = new URLSearchParams({ limit: normalizedQuery ? "8" : "5" });
+      if (normalizedQuery) params.set("q", searchQuery.trim());
+      try {
+        const response = await fetch(`${API_BASE_URL}/products?${params}`, { signal: controller.signal, cache: "no-store" });
+        const payload = await response.json();
+        if (response.ok) setProducts((payload.products || []).map(normalizeProduct));
+      } catch (error) {
+        if (error.name !== "AbortError") setProducts([]);
+      }
+    }, normalizedQuery ? 250 : 0);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [normalizedQuery, searchQuery]);
+
+  const filteredProducts = products;
 
   useEffect(() => {
     if (isSearchOpen) searchInputRef.current?.focus();
@@ -132,9 +134,9 @@ export default function TopHeader() {
             <div className="mt-5 border-t border-gray-100 pt-4">
               <h2 className="mb-3 text-sm font-semibold text-gray-400">التصنيفات الأكثر بحثًا</h2>
               <div className="flex flex-wrap gap-2">
-                {searchChips.map((chip) => (
-                  <button key={chip} type="button" onClick={() => setSearchQuery(chip)} className="cursor-pointer rounded-full bg-gray-100 px-4 py-2 text-xs text-gray-600 transition-colors hover:bg-gray-200 hover:text-gray-900">
-                    {chip}
+                {sections.slice(0, 8).map((section) => (
+                  <button key={section._id || section.id || section.name} type="button" onClick={() => setSearchQuery(section.name || "")} className="cursor-pointer rounded-full bg-gray-100 px-4 py-2 text-xs text-gray-600 transition-colors hover:bg-gray-200 hover:text-gray-900">
+                    {section.name}
                   </button>
                 ))}
               </div>

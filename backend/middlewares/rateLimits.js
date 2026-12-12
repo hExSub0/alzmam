@@ -3,6 +3,7 @@ const { rateLimit, ipKeyGenerator } = require("express-rate-limit");
 const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
 const SENSITIVE_REQUEST_LIMIT = 20;
 const LOGIN_REQUEST_LIMIT = 8;
+const PRODUCT_SEARCH_REQUEST_LIMIT = 120;
 const RATE_LIMIT_RESPONSE = {
   error: {
     code: "RATE_LIMITED",
@@ -37,7 +38,12 @@ const loginLimiter = createRateLimiter({
   keyGenerator: getLoginRateLimitKey,
 });
 
+const productSearchLimiter = createRateLimiter({
+  limit: PRODUCT_SEARCH_REQUEST_LIMIT,
+});
+
 module.exports = {
   sensitiveLimiter,
   loginLimiter,
+  productSearchLimiter,
 };

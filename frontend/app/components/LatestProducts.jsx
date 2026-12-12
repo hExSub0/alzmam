@@ -20,7 +20,7 @@ export default function LatestProducts() {
 
     const loadProducts = async () => {
       try {
-        const response = await fetch(`${API_BASE_URL}/products`, {
+        const response = await fetch(`${API_BASE_URL}/products?limit=10`, {
           cache: "no-store",
           signal: controller.signal,
         });

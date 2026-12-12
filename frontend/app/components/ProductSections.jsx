@@ -19,7 +19,7 @@ export default function ProductSections() {
     const controller = new AbortController();
     Promise.all([
       fetch(`${API_BASE_URL}/sections`, { cache: "no-store", signal: controller.signal }).then((response) => response.ok ? response.json() : { sections: [] }),
-      fetch(`${API_BASE_URL}/products`, { cache: "no-store", signal: controller.signal }).then((response) => response.ok ? response.json() : { products: [] }),
+      fetch(`${API_BASE_URL}/products?limit=48`, { cache: "no-store", signal: controller.signal }).then((response) => response.ok ? response.json() : { products: [] }),
     ]).then(([sectionPayload, productPayload]) => {
       setSections(sectionPayload.sections || []);
       setProducts((productPayload.products || []).map(normalizeProduct));

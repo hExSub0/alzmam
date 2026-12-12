@@ -63,15 +63,71 @@ const validateUniqueOptions = (options) => {
   }
 };
 
-const listPublicProducts = async (_req, res) => {
-  const productsQuery = Product.find({ isActive: true })
-    .select(PUBLIC_PRODUCT_FIELDS)
-    .sort({ createdAt: -1 })
-    .limit(100)
-    .lean();
-  const products = await productsQuery;
+const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-  res.json({ products: products.map(formatProduct) });
+const normalizeSearch = (value) => value
+  .normalize("NFKC")
+  .replace(/[\u064B-\u065F\u0670]/g, "")
+  .replace(/[\u0623\u0625\u0622\u0671]/g, "\u0627")
+  .replace(/\u0649/g, "\u064A")
+  .replace(/\u0629/g, "\u0647")
+  .toLocaleLowerCase("ar");
+
+const searchPattern = (value) => [...value].map((character) => {
+  if (character === "ا") return "[اأإآٱ]";
+  if (character === "ي") return "[يى]";
+  if (character === "ه") return "[هة]";
+  return escapeRegex(character);
+}).join("");
+
+const listPublicProducts = async (req, res) => {
+  const requestedPage = Math.max(1, Math.min(100000, Number.parseInt(req.query.page, 10) || 1));
+  const limit = Math.max(1, Math.min(48, Number.parseInt(req.query.limit, 10) || 24));
+  const queryText = String(req.query.q || "").trim().slice(0, 100);
+  const sortBy = String(req.query.sort || "recommended");
+  const sortOptions = {
+    recommended: { createdAt: -1, _id: -1 },
+    "price-asc": { price: 1, _id: 1 },
+    "price-desc": { price: -1, _id: -1 },
+    name: { name: 1, _id: 1 },
+  };
+  const filter = { isActive: true };
+
+  if (req.query.section) {
+    const selectedSection = await Section.findOne({
+      $or: [{ slug: String(req.query.section) }, ...( /^[a-f\\d]{24}$/i.test(String(req.query.section)) ? [{ _id: req.query.section }] : [])],
+      isActive: true,
+    }).select("_id").lean();
+    if (!selectedSection) {
+      return res.json({ products: [], pagination: { page: 1, limit, total: 0, pages: 0 } });
+    }
+    const children = await Section.find({ parentSection: selectedSection._id, isActive: true }).distinct("_id");
+    filter.section = { $in: [selectedSection._id, ...children] };
+  }
+
+  if (queryText) {
+    const words = normalizeSearch(queryText).split(/\\s+/).filter(Boolean).slice(0, 8);
+    const matchingSections = await Section.find({
+      isActive: true,
+      name: { $regex: searchPattern(normalizeSearch(queryText)), $options: "i" },
+    }).distinct("_id");
+    const textFilters = words.map((word) => {
+      const expression = { $regex: searchPattern(word), $options: "i" };
+      return { $or: [{ name: expression }, { description: expression }] };
+    });
+    filter.$and = [{ $or: [{ $and: textFilters }, ...(matchingSections.length ? [{ section: { $in: matchingSections } }] : [])] }];
+  }
+
+  const total = await Product.countDocuments(filter).maxTimeMS(5000);
+  const pages = Math.ceil(total / limit);
+  const page = Math.min(requestedPage, Math.max(pages, 1));
+  const products = await Product.find(filter).select(PUBLIC_PRODUCT_FIELDS)
+    .sort(sortOptions[sortBy] || sortOptions.recommended)
+    .skip((page - 1) * limit).limit(limit).maxTimeMS(5000).lean();
+  res.json({
+    products: products.map(formatProduct),
+    pagination: { page, limit, total, pages },
+  });
 };
 
 const getPublicProduct = async (req, res) => {

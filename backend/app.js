@@ -67,9 +67,10 @@ app.get("/api/health", (_req, res) => {
   res.json({ status: "ok" });
 });
 app.get("/api/banners", storeController.getBanners);
-app.use("/uploads/products", express.static(path.join(__dirname, "uploads/products")));
-app.use("/uploads/sections", express.static(path.join(__dirname, "uploads/sections")));
-app.use("/uploads/order-attachments", express.static(path.join(__dirname, "uploads/order-attachments")));
+const immutableUploadOptions = { maxAge: "1y", immutable: true };
+app.use("/uploads/products", express.static(path.join(__dirname, "uploads/products"), immutableUploadOptions));
+app.use("/uploads/sections", express.static(path.join(__dirname, "uploads/sections"), immutableUploadOptions));
+app.use("/uploads/order-attachments", express.static(path.join(__dirname, "uploads/order-attachments"), immutableUploadOptions));
 app.use("/api/auth", authRoutes);
 app.use("/api/products", productRoutes);
 app.use("/api/sections", sectionRoutes);
