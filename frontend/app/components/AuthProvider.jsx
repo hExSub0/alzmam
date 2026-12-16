@@ -60,7 +60,7 @@ export function AuthProvider({ children }) {
         cache: "no-store",
       });
     } catch (error) {
-      throw new Error(getErrorMessage(error, "تعذر الاتصال بالخادم. حاول مرة أخرى."));
+      throw new Error(getErrorMessage(error, "تعذر تحميل البيانات من الخادم. يرجى المحاولة مرة أخرى لاحقًا."));
     }
     const payload = await readResponse(response);
 
@@ -149,7 +149,7 @@ export function AuthProvider({ children }) {
     try {
       response = await sendRequest();
     } catch (error) {
-      throw new Error(getErrorMessage(error, "تعذر الاتصال بالخادم. حاول مرة أخرى."));
+      throw new Error(getErrorMessage(error, "تعذر تحميل البيانات من الخادم. يرجى المحاولة مرة أخرى لاحقًا."));
     }
 
     if (response.status === 401 && canRefreshAfterUnauthorized) {
@@ -159,7 +159,7 @@ export function AuthProvider({ children }) {
         try {
           response = await sendRequest();
         } catch (error) {
-          throw new Error(getErrorMessage(error, "تعذر الاتصال بالخادم. حاول مرة أخرى."));
+          throw new Error(getErrorMessage(error, "تعذر تحميل البيانات من الخادم. يرجى المحاولة مرة أخرى لاحقًا."));
         }
       } else {
         clearSession();
