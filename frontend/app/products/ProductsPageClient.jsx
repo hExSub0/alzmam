@@ -11,7 +11,7 @@ import TopHeader from "../components/TopHeader";
 import { useAuth } from "../components/AuthProvider";
 import { useCart } from "../components/CartProvider";
 import { useFavorites } from "../components/FavoritesProvider";
-import { API_BASE_URL, normalizeProduct } from "../lib/productApi";
+import { API_BASE_URL, getProductStartingPrice, normalizeProduct } from "../lib/productApi";
 import QuickAddButton from "../components/QuickAddButton";
 
 const normalizeText = (value) => String(value || "")

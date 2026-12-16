@@ -2,6 +2,15 @@ import { Suspense } from "react";
 import ProductsPageClient from "./ProductsPageClient";
 import { API_BASE_URL } from "../lib/productApi";
 
+async function getSectionsForMetadata() {
+  "use cache";
+
+  const response = await fetch(`${API_BASE_URL}/sections`);
+  if (!response.ok) throw new Error("Could not load sections");
+  const payload = await response.json();
+  return payload.sections || [];
+}
+
 export async function generateMetadata({ searchParams }) {
   const params = await searchParams;
   const sectionSlug = Array.isArray(params?.section) ? params.section[0] : params?.section;
@@ -9,10 +18,8 @@ export async function generateMetadata({ searchParams }) {
   if (!sectionSlug) return { title: "جميع المنتجات" };
 
   try {
-    const response = await fetch(`${API_BASE_URL}/sections`, { cache: "no-store" });
-    if (!response.ok) throw new Error("Could not load sections");
-    const payload = await response.json();
-    const section = (payload.sections || []).find((item) => item.slug === sectionSlug || String(item._id) === sectionSlug);
+    const sections = await getSectionsForMetadata();
+    const section = sections.find((item) => item.slug === sectionSlug || String(item._id) === sectionSlug);
     return { title: section?.name || "قسم غير موجود" };
   } catch {
     return { title: "المنتجات" };

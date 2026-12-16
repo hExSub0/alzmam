@@ -2,13 +2,19 @@ import { Suspense } from "react";
 import ProductPageClient from "../../components/ProductPageClient";
 import { API_BASE_URL } from "../../lib/productApi";
 
+async function getProductForMetadata(id) {
+  "use cache";
+
+  const response = await fetch(`${API_BASE_URL}/products/${encodeURIComponent(id)}`);
+  if (!response.ok) throw new Error("Product not found");
+  return response.json();
+}
+
 export async function generateMetadata({ params }) {
   const { id } = await params;
 
   try {
-    const response = await fetch(`${API_BASE_URL}/products/${encodeURIComponent(id)}`, { cache: "no-store" });
-    if (!response.ok) throw new Error("Product not found");
-    const { product } = await response.json();
+    const { product } = await getProductForMetadata(id);
     return { title: product?.name || "\u0627\u0644\u0645\u0646\u062a\u062c" };
   } catch {
     return { title: "\u0627\u0644\u0645\u0646\u062a\u062c" };
