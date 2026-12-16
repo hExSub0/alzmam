@@ -39,6 +39,11 @@ export default function ProductsPageClient({ initialSectionSlug = "" }) {
   const pageSize = 24;
   const [errorMessage, setErrorMessage] = useState("");
   const [selectedSectionSlug, setSelectedSectionSlug] = useState(initialSectionSlug);
+  const [selectedSectionName, setSelectedSectionName] = useState(() => {
+    if (!initialSectionSlug) return "";
+    try { return decodeURIComponent(initialSectionSlug).replace(/-/g, " "); } catch { return initialSectionSlug.replace(/-/g, " "); }
+  });
+  const [sectionsLoaded, setSectionsLoaded] = useState(false);
   const [categorySearch, setCategorySearch] = useState("");
   const [productSearch, setProductSearch] = useState("");
   const [sortOrder, setSortOrder] = useState("recommended");
@@ -72,8 +77,9 @@ export default function ProductsPageClient({ initialSectionSlug = "" }) {
         const payload = await response.json();
         if (!response.ok) throw new Error(payload?.error?.message || "Unable to load sections.");
         setSections(payload.sections || []);
+        setSectionsLoaded(true);
       })
-      .catch((error) => { if (error.name !== "AbortError") setErrorMessage(error.message); });
+      .catch((error) => { if (error.name !== "AbortError") { setErrorMessage(error.message); setSectionsLoaded(true); } });
     return () => controller.abort();
   }, []);
 
@@ -101,11 +107,12 @@ export default function ProductsPageClient({ initialSectionSlug = "" }) {
   }, [page, pageSize, productSearch, selectedSectionSlug, sortOrder]);
 
   const selectedSection = sections.find((section) => section.slug === selectedSectionSlug || section.name === selectedSectionSlug || String(section._id) === selectedSectionSlug);
+  const selectedSectionLabel = selectedSection?.name || selectedSectionName;
 
   useEffect(() => {
-    const pageTitle = selectedSection?.name || "جميع المنتجات";
+    const pageTitle = selectedSectionLabel || "جميع المنتجات";
     document.title = `${pageTitle} | زمام الجودة للدعاية والإعلان`;
-  }, [selectedSection?.name]);
+  }, [selectedSectionLabel]);
 
   const visibleSections = useMemo(() => {
     const matchingSections = sections.filter((section) => normalizeText(section.name).includes(normalizeText(categorySearch)));
@@ -117,6 +124,7 @@ export default function ProductsPageClient({ initialSectionSlug = "" }) {
   const selectSection = (section) => {
     const slug = section?.slug || "";
     setSelectedSectionSlug(slug);
+    setSelectedSectionName(section?.name || "");
     setPage(1);
     router.push(slug ? `/products?section=${encodeURIComponent(slug)}` : "/products");
   };
@@ -129,7 +137,7 @@ export default function ProductsPageClient({ initialSectionSlug = "" }) {
         <nav aria-label="مسار التنقل" className="mb-6 flex items-center gap-2 text-xs text-gray-500">
           <Link href="/" className="transition-colors hover:text-gray-900">الرئيسية</Link>
           <span aria-hidden="true">‹</span>
-          <span className="text-gray-800">{selectedSection?.name || "جميع المنتجات"}</span>
+          <span className="text-gray-800">{selectedSectionLabel || "جميع المنتجات"}</span>
         </nav>
 
         <div className="grid gap-6 lg:grid-cols-[17rem_minmax(0,1fr)] lg:items-start">
@@ -164,8 +172,8 @@ export default function ProductsPageClient({ initialSectionSlug = "" }) {
           <section className="min-w-0">
             <div className="mb-5 flex flex-col gap-4 rounded-xl border border-gray-100 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-5">
               <div>
-                <h1 className="text-xl font-bold text-gray-900 sm:text-2xl">{selectedSection?.name || (selectedSectionSlug ? "القسم غير موجود" : "جميع المنتجات")}</h1>
-                {!isLoading && <p className="mt-1 text-sm text-gray-500">{selectedSection?.name || !selectedSectionSlug ? `${totalProducts} منتج` : "تحقق من رابط القسم."}</p>}
+                <h1 className="text-xl font-bold text-gray-900 sm:text-2xl">{selectedSectionLabel || (selectedSectionSlug && sectionsLoaded ? "القسم غير موجود" : "جميع المنتجات")}</h1>
+                {!isLoading && <p className="mt-1 text-sm text-gray-500">{selectedSectionLabel || !selectedSectionSlug ? `${totalProducts} منتج` : sectionsLoaded ? "تحقق من رابط القسم." : "جارٍ تحميل القسم…"}</p>}
               </div>
               <div className="flex flex-col gap-3 sm:flex-row">
                 <label className="relative min-w-0 sm:w-64">
