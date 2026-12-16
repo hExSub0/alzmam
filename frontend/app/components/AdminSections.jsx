@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, ChevronDown, GripVertical, ImagePlus, LoaderCircle, Pencil, Plus, Save, Trash2, Upload, X } from "lucide-react";
+import { Check, ChevronDown, GripVertical, ImagePlus, LoaderCircle, Pencil, Plus, Save, Search, SlidersHorizontal, Trash2, Upload, X } from "lucide-react";
 import { useAuth } from "./AuthProvider";
 import { getProductImageUrl } from "../lib/productApi";
 import { useToast } from "./ToastProvider";
@@ -65,6 +65,8 @@ export default function AdminSections() {
   const [draggedSectionId, setDraggedSectionId] = useState("");
   const [dragOverSectionId, setDragOverSectionId] = useState("");
   const [isReordering, setIsReordering] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [sortOrder, setSortOrder] = useState("manual");
 
   useEffect(() => {
     if (!bannerPreview.startsWith("blob:")) return undefined;
@@ -163,6 +165,23 @@ export default function AdminSections() {
     }
   };
 
+  const displayedSections = useMemo(() => {
+    const query = searchQuery.trim().toLocaleLowerCase("ar");
+    return sections
+      .filter((section) => !query || section.name.toLocaleLowerCase("ar").includes(query))
+      .sort((first, second) => {
+        if (sortOrder === "name-asc") return first.name.localeCompare(second.name, "ar");
+        if (sortOrder === "name-desc") return second.name.localeCompare(first.name, "ar");
+        if (sortOrder === "newest") return new Date(second.createdAt || 0).getTime() - new Date(first.createdAt || 0).getTime();
+        return (first.sortOrder || 0) - (second.sortOrder || 0);
+      });
+  }, [sections, searchQuery, sortOrder]);
+
+  const clearSectionFilters = () => {
+    setSearchQuery("");
+    setSortOrder("manual");
+  };
+
   return <div className="space-y-6" dir="rtl">
     <form onSubmit={submit} className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm sm:p-7">
       <div className="mb-5 flex items-center justify-between gap-3"><div><h2 className="text-lg font-bold">{editingId ? "تعديل القسم" : "إنشاء قسم"}</h2><p className="mt-1 text-sm text-gray-500">أنشئ أقسام المتجر وأضف صورة عريضة تظهر قبل منتجات كل قسم.</p></div>{editingId && <button type="button" onClick={resetEditor} className="grid h-9 w-9 cursor-pointer place-items-center rounded-full hover:bg-gray-100" aria-label="إلغاء التعديل"><X size={18} /></button>}</div>
@@ -178,9 +197,13 @@ export default function AdminSections() {
       <button disabled={saving} type="submit" className="mt-5 inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#1D1F1F] px-5 py-3 text-sm font-semibold text-white disabled:cursor-wait disabled:opacity-60">{editingId ? <Save size={16} /> : <Plus size={16} />}{saving ? "جارٍ الحفظ…" : editingId ? "حفظ القسم" : "إنشاء القسم"}</button>
     </form>
     <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm sm:p-7">
+      <div className="mb-5 space-y-3 rounded-2xl border border-gray-100 bg-gray-50/50 p-4">
+        <label className="relative block"><Search size={18} aria-hidden="true" className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-gray-400" /><input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="ابحث باسم القسم..." aria-label="ابحث في الأقسام" className="min-h-12 w-full rounded-xl border border-gray-200 bg-white pr-11 pl-11 text-sm text-gray-800 outline-none transition placeholder:text-gray-400 focus:border-gray-400 focus:ring-4 focus:ring-gray-900/5" />{searchQuery && <button type="button" onClick={() => setSearchQuery("")} aria-label="مسح البحث" className="absolute left-3 top-1/2 grid h-8 w-8 -translate-y-1/2 cursor-pointer place-items-center rounded-lg text-gray-400 hover:bg-gray-100"><X size={16} /></button>}</label>
+        <div className="flex flex-wrap items-center gap-2.5"><span className="inline-flex items-center gap-1.5 text-xs font-semibold text-gray-500"><SlidersHorizontal size={14} />الترتيب</span><select value={sortOrder} onChange={(event) => setSortOrder(event.target.value)} aria-label="ترتيب الأقسام" className="min-h-10 cursor-pointer rounded-xl border border-gray-200 bg-white px-3 text-xs font-semibold text-gray-600 outline-none focus:border-gray-400"><option value="manual">الترتيب اليدوي</option><option value="newest">الأحدث أولًا</option><option value="name-asc">الاسم: أ-ي</option><option value="name-desc">الاسم: ي-أ</option></select>{(searchQuery || sortOrder !== "manual") && <><span className="text-xs text-gray-500">عرض {new Intl.NumberFormat("ar-SA").format(displayedSections.length)} من {new Intl.NumberFormat("ar-SA").format(sections.length)}</span><button type="button" onClick={clearSectionFilters} className="cursor-pointer text-xs font-bold text-gray-700 underline underline-offset-4">مسح البحث والفلاتر</button></>}</div>
+      </div>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold">أقسام المتجر</h2>{sections.length > 1 && <p className="text-xs text-gray-400">اسحب المقبض بجانب الصورة لتغيير ترتيب القسم</p>}</div>
       {loading ? <div className="grid min-h-32 place-items-center"><LoaderCircle className="animate-spin" /></div> : sections.length ? <div className="space-y-3 rounded-xl" aria-busy={isReordering}>
-        {sections.map((section) => <article key={section._id} onDragOver={(event) => { if (draggedSectionId) { event.preventDefault(); event.dataTransfer.dropEffect = "move"; setDragOverSectionId(section._id); } }} onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setDragOverSectionId(""); }} onDrop={(event) => { event.preventDefault(); dropSectionOn(section._id); }} className={`flex flex-wrap items-center gap-3 rounded-xl border p-3 transition-colors ${dragOverSectionId === section._id && draggedSectionId !== section._id ? "border-[#1D1F1F] bg-gray-50 ring-2 ring-[#1D1F1F]/10" : "border-gray-100"} ${draggedSectionId === section._id ? "opacity-45" : ""}`}>
+        {displayedSections.map((section) => <article key={section._id} onDragOver={(event) => { if (draggedSectionId && sortOrder === "manual" && !searchQuery) { event.preventDefault(); event.dataTransfer.dropEffect = "move"; setDragOverSectionId(section._id); } }} onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setDragOverSectionId(""); }} onDrop={(event) => { event.preventDefault(); dropSectionOn(section._id); }} className={`flex flex-wrap items-center gap-3 rounded-xl border p-3 transition-colors ${dragOverSectionId === section._id && draggedSectionId !== section._id ? "border-[#1D1F1F] bg-gray-50 ring-2 ring-[#1D1F1F]/10" : "border-gray-100"} ${draggedSectionId === section._id ? "opacity-45" : ""}`}>
           <button type="button" draggable={!isReordering} aria-label={`اسحب لتغيير ترتيب قسم ${section.name}`} title="اسحب لتغيير الترتيب" onDragStart={(event) => { event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", section._id); setDraggedSectionId(section._id); }} onDragEnd={() => { setDraggedSectionId(""); setDragOverSectionId(""); }} className={`grid h-10 w-8 shrink-0 cursor-grab touch-none place-items-center rounded-lg text-gray-400 transition hover:bg-gray-100 hover:text-gray-700 active:cursor-grabbing ${isReordering ? "cursor-wait opacity-50" : ""}`}><GripVertical size={19} /></button>
           {section.banner?.src ? <img src={section.banner.src} alt={section.banner.alt} className="h-16 w-28 rounded-lg object-cover" /> : <span className="grid h-16 w-28 place-items-center rounded-lg bg-gray-50 text-gray-400"><ImagePlus size={20} /></span>}
           <div className="min-w-0 flex-1"><h3 className="font-bold">{section.name}</h3><p className="mt-1 text-xs text-gray-500">{section.isActive ? "ظاهر" : "مخفي"} · الترتيب {section.sortOrder || 0}</p></div>

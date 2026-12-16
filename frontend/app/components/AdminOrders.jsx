@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { BadgeCheck, CalendarDays, Check, ChevronDown, Clock3, FileText, MapPin, Mail, PackageCheck, Phone, RefreshCw, Search, ShoppingBag, Truck, X, XCircle } from "lucide-react";
+import { BadgeCheck, CalendarDays, Check, ChevronDown, Clock3, FileText, MapPin, Mail, PackageCheck, Phone, RefreshCw, Search, ShoppingBag, SlidersHorizontal, Truck, X, XCircle } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from "./AuthProvider";
 import { formatCurrency } from "./CartProvider";
@@ -62,6 +62,7 @@ export default function AdminOrders() {
   const [error, setError] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [sortOrder, setSortOrder] = useState("newest");
 
   const loadOrders = useCallback(async (showInitialLoader = false) => {
     if (showInitialLoader) setLoading(true);
@@ -96,8 +97,13 @@ export default function AdminOrders() {
         ...(order.items || []).map((item) => item.name),
       ];
       return searchableValues.some((value) => normalizeSearchText(value).includes(query));
+    }).sort((first, second) => {
+      if (sortOrder === "oldest") return new Date(first.createdAt || 0).getTime() - new Date(second.createdAt || 0).getTime();
+      if (sortOrder === "total-high") return Number(second.total || 0) - Number(first.total || 0);
+      if (sortOrder === "total-low") return Number(first.total || 0) - Number(second.total || 0);
+      return new Date(second.createdAt || 0).getTime() - new Date(first.createdAt || 0).getTime();
     });
-  }, [orders, searchQuery, statusFilter]);
+  }, [orders, searchQuery, statusFilter, sortOrder]);
 
   const changeStatus = async (orderId, status) => {
     setBusyId(orderId);
@@ -117,6 +123,18 @@ export default function AdminOrders() {
 
   if (loading) return <div className="grid min-h-48 place-items-center rounded-2xl border border-gray-100 bg-white text-sm text-gray-500"><RefreshCw size={18} className="animate-spin" /></div>;
   return <section className="space-y-5" dir="rtl">
+    <div className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm">
+      <div className="flex flex-wrap items-center gap-2.5">
+        <SlidersHorizontal size={14} className="text-gray-500" />
+        <span className="text-xs font-semibold text-gray-500">{"\u0627\u0644\u062a\u0631\u062a\u064a\u0628"}</span>
+        <select value={sortOrder} onChange={(event) => setSortOrder(event.target.value)} aria-label={"\u062a\u0631\u062a\u064a\u0628 \u0627\u0644\u0637\u0644\u0628\u0627\u062a"} className="min-h-9 cursor-pointer rounded-xl border border-gray-200 bg-white px-3 text-xs font-semibold text-gray-600 outline-none focus:border-gray-400">
+          <option value="newest">{"\u0627\u0644\u0623\u062d\u062f\u062b \u0623\u0648\u0644\u064b\u0627"}</option>
+          <option value="oldest">{"\u0627\u0644\u0623\u0642\u062f\u0645 \u0623\u0648\u0644\u064b\u0627"}</option>
+          <option value="total-high">{"\u0627\u0644\u0625\u062c\u0645\u0627\u0644\u064a: \u0627\u0644\u0623\u0639\u0644\u0649"}</option>
+          <option value="total-low">{"\u0627\u0644\u0625\u062c\u0645\u0627\u0644\u064a: \u0627\u0644\u0623\u0642\u0644"}</option>
+        </select>
+      </div>
+    </div>
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gray-100 bg-white px-5 py-4 shadow-sm">
       <div><h2 className="text-lg font-bold text-[#1D1F1F]">طلبات العملاء</h2><p className="mt-1 text-xs text-gray-500">إدارة ومتابعة طلبات المتجر</p></div>
       <div className="flex items-center gap-3"><span className="rounded-full bg-gray-100 px-3 py-1.5 text-xs font-bold text-gray-600">{new Intl.NumberFormat("ar-SA").format(orders.length)} طلب</span><button type="button" onClick={() => loadOrders()} disabled={refreshing} className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border border-gray-200 bg-white px-3.5 text-xs font-semibold text-gray-600 transition hover:bg-gray-50 disabled:cursor-wait disabled:opacity-60"><RefreshCw size={14} className={refreshing ? "animate-spin" : ""} />تحديث</button></div>
