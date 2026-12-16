@@ -100,7 +100,7 @@ export default function ProductsPageClient({ initialSectionSlug = "" }) {
     return () => { clearTimeout(timer); controller.abort(); };
   }, [page, pageSize, productSearch, selectedSectionSlug, sortOrder]);
 
-  const selectedSection = sections.find((section) => section.slug === selectedSectionSlug || String(section._id) === selectedSectionSlug);
+  const selectedSection = sections.find((section) => section.slug === selectedSectionSlug || section.name === selectedSectionSlug || String(section._id) === selectedSectionSlug);
 
   useEffect(() => {
     const pageTitle = selectedSection?.name || "جميع المنتجات";

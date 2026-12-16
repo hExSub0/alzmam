@@ -94,8 +94,13 @@ const listPublicProducts = async (req, res) => {
   const filter = { isActive: true };
 
   if (req.query.section) {
+    const requestedSection = String(req.query.section).trim();
     const selectedSection = await Section.findOne({
-      $or: [{ slug: String(req.query.section) }, ...( /^[a-f\\d]{24}$/i.test(String(req.query.section)) ? [{ _id: req.query.section }] : [])],
+      $or: [
+        { slug: requestedSection },
+        { name: requestedSection },
+        ...( /^[a-f\\d]{24}$/i.test(requestedSection) ? [{ _id: requestedSection }] : []),
+      ],
       isActive: true,
     }).select("_id").lean();
     if (!selectedSection) {
