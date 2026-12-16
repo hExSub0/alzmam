@@ -4,9 +4,9 @@ Arabic ecommerce storefront with a Next.js frontend, Express and MongoDB API, pr
 
 ## Local development
 
-Requirements: Node.js 20 or newer, MongoDB, and the SendLiberty API key used for account email.
+Requirements: Node.js 20 or newer, MongoDB, and a Resend API key used for account email.
 
-1. Copy `backend/.env.example` to `backend/.env` and set `MONGO_URI`, the three independent secrets, and `SENDLIBERTY_API_KEY`.
+1. Copy `backend/.env.example` to `backend/.env` and set `MONGO_URI`, the three independent secrets, and `RESEND_API_KEY`. Set `RESEND_FROM` to a sender address on a verified Resend domain for production; it defaults to `onboarding@resend.dev` for development.
 2. In `backend`, run `npm ci` and `npm run dev`.
 3. Copy `frontend/.env.example` to `frontend/.env` and set `NEXT_PUBLIC_API_URL` if the API is not at `http://localhost:4000/api`.
 4. In `frontend`, run `npm ci` and `npm run dev`.
@@ -27,7 +27,7 @@ Install only runtime dependencies for the API with `npm ci --omit=dev`, then sta
 - Unique, random values of at least 32 bytes for `ACCESS_TOKEN_SECRET`, `REFRESH_TOKEN_SECRET`, and `COOKIE_SECRET`; the access and refresh token secrets must differ
 - `FRONTEND_URL` set to the exact public frontend origin (comma-separated origins are supported)
 - `PASSWORD_RESET_URL` set to the full frontend reset-password URL
-- `SENDLIBERTY_API_KEY` and, optionally, `SENDLIBERTY_FROM`
+- `RESEND_API_KEY` and, optionally, `RESEND_FROM` (a sender on a verified Resend domain)
 - `TRUST_PROXY` set to the number of trusted reverse proxies in front of the API
 
 Create a first admin with `npm run make-admin` in `backend`, using the production environment and only after the database is configured.

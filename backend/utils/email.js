@@ -1,24 +1,21 @@
 const AppError = require("./AppError");
 
 const sendEmail = async (emailMessage) => {
-  const apiKey = process.env.SENDLIBERTY_API_KEY;
+  const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) {
     throw new AppError(503, "خدمة البريد الإلكتروني غير مهيأة. حاول مرة أخرى لاحقًا.", "EMAIL_DELIVERY_FAILED");
   }
 
   const requestBody = {
+    from: process.env.RESEND_FROM || "onboarding@resend.dev",
     to: emailMessage.to,
     subject: emailMessage.subject,
     html: emailMessage.html,
     text: emailMessage.text,
   };
-  if (process.env.SENDLIBERTY_FROM) {
-    requestBody.from = process.env.SENDLIBERTY_FROM;
-  }
-
   let response;
   try {
-    response = await fetch("https://sendliberty.com/api/send", {
+    response = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: {
         Authorization: `Bearer ${apiKey}`,
@@ -41,12 +38,12 @@ const sendEmail = async (emailMessage) => {
     const providerMessage = result.message || result.error?.message || (typeof result.error === "string" ? result.error : null);
     console.error(JSON.stringify({
       event: "email_delivery_failed",
-      provider: "sendliberty",
+      provider: "resend",
       statusCode: response.status,
       code: result.code || result.error?.code || null,
       message: typeof providerMessage === "string" ? providerMessage.slice(0, 300) : null,
     }));
-    throw new AppError(503, "تعذر إرسال البريد الإلكتروني الآن. تحقق من إعدادات Sendliberty وحاول مرة أخرى.", "EMAIL_DELIVERY_FAILED");
+    throw new AppError(503, "تعذر إرسال البريد الإلكتروني الآن. تحقق من إعدادات Resend وحاول مرة أخرى.", "EMAIL_DELIVERY_FAILED");
   }
 };
 
