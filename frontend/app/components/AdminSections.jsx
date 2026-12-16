@@ -11,6 +11,37 @@ const emptyForm = { name: "", parentSection: "", banner: { src: "", alt: "", lin
 const fieldClass = "mt-2 h-11 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm outline-none focus:border-gray-500";
 const resolvePreview = (src) => src?.startsWith("/uploads/") ? getProductImageUrl(src) : src;
 
+function SectionFilterDropdown({ value, onChange, options, label }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const dropdownRef = useRef(null);
+  const selectedOption = options.find((option) => option.value === value);
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const closeOnOutsidePointer = (event) => {
+      if (!dropdownRef.current?.contains(event.target)) setIsOpen(false);
+    };
+    const closeOnEscape = (event) => { if (event.key === "Escape") setIsOpen(false); };
+    document.addEventListener("pointerdown", closeOnOutsidePointer);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsidePointer);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [isOpen]);
+
+  return <div ref={dropdownRef} className="relative min-w-40">
+    <button type="button" aria-label={label} aria-haspopup="listbox" aria-expanded={isOpen} onClick={() => setIsOpen((open) => !open)} className={`flex min-h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-xl border bg-white px-3 text-right text-xs font-semibold text-gray-700 transition hover:border-gray-400 ${isOpen ? "border-[#1D1F1F] ring-2 ring-[#1D1F1F]/10" : "border-gray-200"}`}>
+      <span className="truncate">{selectedOption?.label || label}</span><motion.span animate={{ rotate: isOpen ? 180 : 0 }} transition={{ duration: 0.16 }} className="shrink-0 text-gray-400"><ChevronDown size={14} /></motion.span>
+    </button>
+    <AnimatePresence initial={false}>{isOpen && <motion.div role="listbox" aria-label={label} initial={{ opacity: 0, y: -5 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.14 }} className="absolute right-0 top-full z-40 mt-2 max-h-64 w-52 overflow-y-auto rounded-xl border border-gray-200 bg-white p-1.5 shadow-xl">
+      {options.map((option) => <button key={option.value} type="button" role="option" aria-selected={value === option.value} onClick={() => { onChange(option.value); setIsOpen(false); }} className={`flex w-full cursor-pointer items-center rounded-lg px-3 py-2.5 text-right text-xs transition hover:bg-gray-50 ${value === option.value ? "bg-gray-50 font-bold text-[#1D1F1F]" : "text-gray-600"}`}>
+        {option.label}{value === option.value && <Check size={14} className="mr-auto text-emerald-600" />}
+      </button>)}
+    </motion.div>}</AnimatePresence>
+  </div>;
+}
+
 function ParentSectionDropdown({ sections, value, onChange, editingId }) {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef(null);
@@ -199,10 +230,10 @@ export default function AdminSections() {
     <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm sm:p-7">
       <div className="mb-5 space-y-3 rounded-2xl border border-gray-100 bg-gray-50/50 p-4">
         <label className="relative block"><Search size={18} aria-hidden="true" className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-gray-400" /><input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="ابحث باسم القسم..." aria-label="ابحث في الأقسام" className="min-h-12 w-full rounded-xl border border-gray-200 bg-white pr-11 pl-11 text-sm text-gray-800 outline-none transition placeholder:text-gray-400 focus:border-gray-400 focus:ring-4 focus:ring-gray-900/5" />{searchQuery && <button type="button" onClick={() => setSearchQuery("")} aria-label="مسح البحث" className="absolute left-3 top-1/2 grid h-8 w-8 -translate-y-1/2 cursor-pointer place-items-center rounded-lg text-gray-400 hover:bg-gray-100"><X size={16} /></button>}</label>
-        <div className="flex flex-wrap items-center gap-2.5"><span className="inline-flex items-center gap-1.5 text-xs font-semibold text-gray-500"><SlidersHorizontal size={14} />الترتيب</span><select value={sortOrder} onChange={(event) => setSortOrder(event.target.value)} aria-label="ترتيب الأقسام" className="min-h-10 cursor-pointer rounded-xl border border-gray-200 bg-white px-3 text-xs font-semibold text-gray-600 outline-none focus:border-gray-400"><option value="manual">الترتيب اليدوي</option><option value="newest">الأحدث أولًا</option><option value="name-asc">الاسم: أ-ي</option><option value="name-desc">الاسم: ي-أ</option></select>{(searchQuery || sortOrder !== "manual") && <><span className="text-xs text-gray-500">عرض {new Intl.NumberFormat("ar-SA").format(displayedSections.length)} من {new Intl.NumberFormat("ar-SA").format(sections.length)}</span><button type="button" onClick={clearSectionFilters} className="cursor-pointer text-xs font-bold text-gray-700 underline underline-offset-4">مسح البحث والفلاتر</button></>}</div>
+        <div className="flex flex-wrap items-center gap-2.5"><span className="inline-flex items-center gap-1.5 text-xs font-semibold text-gray-500"><SlidersHorizontal size={14} />الترتيب</span><SectionFilterDropdown label="الترتيب" value={sortOrder} onChange={setSortOrder} options={[{ value: "manual", label: "الترتيب اليدوي" }, { value: "newest", label: "الأحدث أولًا" }, { value: "name-asc", label: "الاسم: أ-ي" }, { value: "name-desc", label: "الاسم: ي-أ" }]} />{(searchQuery || sortOrder !== "manual") && <><span className="text-xs text-gray-500">عرض {new Intl.NumberFormat("ar-SA").format(displayedSections.length)} من {new Intl.NumberFormat("ar-SA").format(sections.length)}</span><button type="button" onClick={clearSectionFilters} className="cursor-pointer text-xs font-bold text-gray-700 underline underline-offset-4">مسح البحث والفلاتر</button></>}</div>
       </div>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold">أقسام المتجر</h2>{sections.length > 1 && <p className="text-xs text-gray-400">اسحب المقبض بجانب الصورة لتغيير ترتيب القسم</p>}</div>
-      {loading ? <div className="grid min-h-32 place-items-center"><LoaderCircle className="animate-spin" /></div> : sections.length ? <div className="space-y-3 rounded-xl" aria-busy={isReordering}>
+      {loading ? <div className="grid min-h-32 place-items-center"><LoaderCircle className="animate-spin" /></div> : sections.length && displayedSections.length ? <div className="space-y-3 rounded-xl" aria-busy={isReordering}>
         {displayedSections.map((section) => <article key={section._id} onDragOver={(event) => { if (draggedSectionId && sortOrder === "manual" && !searchQuery) { event.preventDefault(); event.dataTransfer.dropEffect = "move"; setDragOverSectionId(section._id); } }} onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setDragOverSectionId(""); }} onDrop={(event) => { event.preventDefault(); dropSectionOn(section._id); }} className={`flex flex-wrap items-center gap-3 rounded-xl border p-3 transition-colors ${dragOverSectionId === section._id && draggedSectionId !== section._id ? "border-[#1D1F1F] bg-gray-50 ring-2 ring-[#1D1F1F]/10" : "border-gray-100"} ${draggedSectionId === section._id ? "opacity-45" : ""}`}>
           <button type="button" draggable={!isReordering} aria-label={`اسحب لتغيير ترتيب قسم ${section.name}`} title="اسحب لتغيير الترتيب" onDragStart={(event) => { event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", section._id); setDraggedSectionId(section._id); }} onDragEnd={() => { setDraggedSectionId(""); setDragOverSectionId(""); }} className={`grid h-10 w-8 shrink-0 cursor-grab touch-none place-items-center rounded-lg text-gray-400 transition hover:bg-gray-100 hover:text-gray-700 active:cursor-grabbing ${isReordering ? "cursor-wait opacity-50" : ""}`}><GripVertical size={19} /></button>
           {section.banner?.src ? <img src={section.banner.src} alt={section.banner.alt} className="h-16 w-28 rounded-lg object-cover" /> : <span className="grid h-16 w-28 place-items-center rounded-lg bg-gray-50 text-gray-400"><ImagePlus size={20} /></span>}
@@ -210,7 +241,7 @@ export default function AdminSections() {
           <button type="button" onClick={() => startEdit(section)} className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-2 text-sm text-gray-600 hover:bg-gray-100"><Pencil size={15} />تعديل</button>
           <button type="button" onClick={() => remove(section)} className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-2 text-sm text-red-600 hover:bg-red-50"><Trash2 size={15} />حذف</button>
         </article>)}
-      </div> : <p className="rounded-xl bg-gray-50 p-8 text-center text-sm text-gray-500">لا توجد أقسام. أنشئ أول قسم ثم اربط المنتجات به.</p>}
+      </div> : sections.length ? <div className="grid min-h-40 place-items-center rounded-xl border border-dashed border-gray-200 bg-gray-50 px-6 text-center"><div><Search size={24} className="mx-auto text-gray-300" /><p className="mt-2 text-sm font-bold text-gray-700">لا توجد أقسام مطابقة</p><button type="button" onClick={clearSectionFilters} className="mt-2 cursor-pointer text-xs font-bold text-gray-800 underline underline-offset-4">مسح البحث والفلاتر</button></div></div> : <p className="rounded-xl bg-gray-50 p-8 text-center text-sm text-gray-500">لا توجد أقسام. أنشئ أول قسم ثم اربط المنتجات به.</p>}
     </section>
   </div>;
 }
