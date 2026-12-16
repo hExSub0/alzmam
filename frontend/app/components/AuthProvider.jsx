@@ -9,6 +9,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { getErrorMessage } from "../lib/errorMessage";
 
 const AuthContext = createContext(null);
 const API_BASE_URL = (
@@ -25,7 +26,7 @@ async function readResponse(response) {
 }
 
 function createResponseError(response, payload) {
-  const errorMessage = payload?.error?.message || "The request could not be completed.";
+  const errorMessage = getErrorMessage(payload?.error?.message, "تعذر إكمال الطلب. حاول مرة أخرى.");
   const error = new Error(errorMessage);
   error.status = response.status;
   error.code = payload?.error?.code;
@@ -51,11 +52,16 @@ export function AuthProvider({ children }) {
   }, []);
 
   const requestCsrfToken = useCallback(async () => {
-    const response = await fetch(`${API_BASE_URL}/auth/csrf`, {
-      method: "GET",
-      credentials: "include",
-      cache: "no-store",
-    });
+    let response;
+    try {
+      response = await fetch(`${API_BASE_URL}/auth/csrf`, {
+        method: "GET",
+        credentials: "include",
+        cache: "no-store",
+      });
+    } catch (error) {
+      throw new Error(getErrorMessage(error, "تعذر الاتصال بالخادم. حاول مرة أخرى."));
+    }
     const payload = await readResponse(response);
 
     if (!response.ok || !payload?.csrfToken) {
@@ -139,13 +145,22 @@ export function AuthProvider({ children }) {
       });
     };
 
-    let response = await sendRequest();
+    let response;
+    try {
+      response = await sendRequest();
+    } catch (error) {
+      throw new Error(getErrorMessage(error, "تعذر الاتصال بالخادم. حاول مرة أخرى."));
+    }
 
     if (response.status === 401 && canRefreshAfterUnauthorized) {
       const sessionWasRefreshed = await refreshSession();
 
       if (sessionWasRefreshed) {
-        response = await sendRequest();
+        try {
+          response = await sendRequest();
+        } catch (error) {
+          throw new Error(getErrorMessage(error, "تعذر الاتصال بالخادم. حاول مرة أخرى."));
+        }
       } else {
         clearSession();
       }

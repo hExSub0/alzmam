@@ -12,6 +12,7 @@ import { useAuth } from "../components/AuthProvider";
 import { useCart } from "../components/CartProvider";
 import { useFavorites } from "../components/FavoritesProvider";
 import { API_BASE_URL, getProductStartingPrice, normalizeProduct } from "../lib/productApi";
+import { getErrorMessage } from "../lib/errorMessage";
 import QuickAddButton from "../components/QuickAddButton";
 
 const normalizeText = (value) => String(value || "")
@@ -79,7 +80,7 @@ export default function ProductsPageClient({ initialSectionSlug = "" }) {
         setSections(payload.sections || []);
         setSectionsLoaded(true);
       })
-      .catch((error) => { if (error.name !== "AbortError") { setErrorMessage(error.message); setSectionsLoaded(true); } });
+      .catch((error) => { if (error.name !== "AbortError") { setErrorMessage(getErrorMessage(error, "تعذر تحميل الأقسام. حاول مرة أخرى.")); setSectionsLoaded(true); } });
     return () => controller.abort();
   }, []);
 
@@ -98,7 +99,7 @@ export default function ProductsPageClient({ initialSectionSlug = "" }) {
         setAllProducts((payload.products || []).map(normalizeProduct));
         setTotalProducts(payload.pagination?.total || 0);
       } catch (error) {
-        if (error.name !== "AbortError") setErrorMessage(error.message || "Unable to load products.");
+        if (error.name !== "AbortError") setErrorMessage(getErrorMessage(error, "تعذر تحميل المنتجات. حاول مرة أخرى."));
       } finally {
         if (!controller.signal.aborted) setIsLoading(false);
       }

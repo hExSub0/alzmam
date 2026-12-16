@@ -6,6 +6,7 @@ import { Swiper, SwiperSlide } from "swiper/react";
 import { Autoplay } from "swiper/modules";
 import Link from "next/link";
 import { API_BASE_URL, normalizeProduct } from "../lib/productApi";
+import { getErrorMessage } from "../lib/errorMessage";
 import ProductCard from "./ProductCard";
 import "swiper/css";
 
@@ -34,7 +35,7 @@ export default function LatestProducts() {
         setLoadError("");
       } catch (error) {
         if (error.name !== "AbortError") {
-          setLoadError(error.message || "تعذر تحميل المنتجات.");
+          setLoadError(getErrorMessage(error, "تعذر تحميل المنتجات. حاول مرة أخرى."));
         }
       } finally {
         if (!controller.signal.aborted) {

@@ -6,6 +6,7 @@ import Header from "./Header";
 import ProductDetails from "./ProductDetails";
 import TopHeader from "./TopHeader";
 import { API_BASE_URL, normalizeProduct } from "../lib/productApi";
+import { getErrorMessage } from "../lib/errorMessage";
 
 export default function ProductPageClient({ productId }) {
   const [product, setProduct] = useState(null);
@@ -29,7 +30,7 @@ export default function ProductPageClient({ productId }) {
 
         setProduct(normalizeProduct(payload.product));
       } catch (error) {
-        if (error.name !== "AbortError") setErrorMessage(error.message);
+        if (error.name !== "AbortError") setErrorMessage(getErrorMessage(error, "تعذر تحميل المنتج. حاول مرة أخرى."));
       } finally {
         if (!controller.signal.aborted) setIsLoading(false);
       }
