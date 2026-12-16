@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Check, ChevronDown, ImagePlus, LoaderCircle, Package, Pencil, Plus, Search, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { useAuth } from "./AuthProvider";
 import { getProductImageUrl, getProductStartingPrice, normalizeProduct } from "../lib/productApi";
+import ConfirmDialog from "./ConfirmDialog";
 
 const emptyForm = {
   sectionId: "",
@@ -461,6 +462,7 @@ export default function AdminProducts() {
   const [editingProduct, setEditingProduct] = useState(null);
   const [isCreating, setIsCreating] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
+  const [productPendingDelete, setProductPendingDelete] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [sectionFilter, setSectionFilter] = useState("all");
   const [availabilityFilter, setAvailabilityFilter] = useState("all");
@@ -530,7 +532,6 @@ export default function AdminProducts() {
   };
 
   const handleDelete = async (product) => {
-    if (!window.confirm(`هل تريد حذف المنتج «${product.name}»؟`)) return;
     setDeletingId(product.id);
     setErrorMessage("");
     try {
@@ -540,6 +541,7 @@ export default function AdminProducts() {
       setErrorMessage(error.message || "تعذر حذف المنتج.");
     } finally {
       setDeletingId(null);
+      setProductPendingDelete(null);
     }
   };
 
@@ -592,13 +594,14 @@ export default function AdminProducts() {
                 {product.options.length > 0 && <p className="mt-3 text-xs text-gray-500">القوائم: {product.options.map((option) => option.label).join("، ")}</p>}
                 <div className="mt-4 flex gap-2 border-t border-gray-100 pt-3">
                   <button type="button" onClick={() => { setIsCreating(false); setEditingProduct(product); }} className="inline-flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-gray-600 transition hover:bg-gray-100"><Pencil size={15} />تعديل</button>
-                  <button type="button" disabled={deletingId === product.id} onClick={() => handleDelete(product)} className="inline-flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-red-600 transition hover:bg-red-50 disabled:opacity-50"><Trash2 size={15} />{deletingId === product.id ? "جارٍ الحذف" : "حذف"}</button>
+                  <button type="button" disabled={deletingId === product.id} onClick={() => setProductPendingDelete(product)} className="inline-flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-red-600 transition hover:bg-red-50 disabled:opacity-50"><Trash2 size={15} />{deletingId === product.id ? "جارٍ الحذف" : "حذف"}</button>
                 </div>
               </div>
             </article>
           ))}
         </div>
       )}
+      <ConfirmDialog open={Boolean(productPendingDelete)} title="حذف المنتج" message={productPendingDelete ? `هل تريد حذف المنتج «${productPendingDelete.name}»؟` : ""} confirmLabel="حذف المنتج" busy={Boolean(deletingId)} onCancel={() => setProductPendingDelete(null)} onConfirm={() => handleDelete(productPendingDelete)} />
     </section>
   );
 }

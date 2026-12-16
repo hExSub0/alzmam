@@ -6,6 +6,7 @@ import { Check, ChevronDown, GripVertical, ImagePlus, LoaderCircle, Pencil, Plus
 import { useAuth } from "./AuthProvider";
 import { getProductImageUrl } from "../lib/productApi";
 import { useToast } from "./ToastProvider";
+import ConfirmDialog from "./ConfirmDialog";
 
 const emptyForm = { name: "", parentSection: "", banner: { src: "", alt: "", link: "" }, sortOrder: 0, isActive: true };
 const fieldClass = "mt-2 h-11 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm outline-none focus:border-gray-500";
@@ -96,6 +97,7 @@ export default function AdminSections() {
   const [draggedSectionId, setDraggedSectionId] = useState("");
   const [dragOverSectionId, setDragOverSectionId] = useState("");
   const [isReordering, setIsReordering] = useState(false);
+  const [sectionPendingDelete, setSectionPendingDelete] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [sortOrder, setSortOrder] = useState("manual");
 
@@ -151,11 +153,11 @@ export default function AdminSections() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
   const remove = async (section) => {
-    if (!window.confirm(`حذف القسم «${section.name}»؟ ستبقى المنتجات ويمكن إسنادها إلى قسم آخر.`)) return;
     try {
       await request(`/admin/sections/${section._id}`, { method: "DELETE" });
       setSections((current) => current.filter((item) => item._id !== section._id));
       if (editingId === section._id) resetEditor();
+      setSectionPendingDelete(null);
     } catch (error) { showToast("error", error.message); }
   };
   const dropSectionOn = async (targetId) => {
@@ -239,9 +241,10 @@ export default function AdminSections() {
           {section.banner?.src ? <img src={section.banner.src} alt={section.banner.alt} className="h-16 w-28 rounded-lg object-cover" /> : <span className="grid h-16 w-28 place-items-center rounded-lg bg-gray-50 text-gray-400"><ImagePlus size={20} /></span>}
           <div className="min-w-0 flex-1"><h3 className="font-bold">{section.name}</h3><p className="mt-1 text-xs text-gray-500">{section.isActive ? "ظاهر" : "مخفي"} · الترتيب {section.sortOrder || 0}</p></div>
           <button type="button" onClick={() => startEdit(section)} className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-2 text-sm text-gray-600 hover:bg-gray-100"><Pencil size={15} />تعديل</button>
-          <button type="button" onClick={() => remove(section)} className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-2 text-sm text-red-600 hover:bg-red-50"><Trash2 size={15} />حذف</button>
+          <button type="button" onClick={() => setSectionPendingDelete(section)} className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-2 text-sm text-red-600 hover:bg-red-50"><Trash2 size={15} />حذف</button>
         </article>)}
       </div> : sections.length ? <div className="grid min-h-40 place-items-center rounded-xl border border-dashed border-gray-200 bg-gray-50 px-6 text-center"><div><Search size={24} className="mx-auto text-gray-300" /><p className="mt-2 text-sm font-bold text-gray-700">لا توجد أقسام مطابقة</p><button type="button" onClick={clearSectionFilters} className="mt-2 cursor-pointer text-xs font-bold text-gray-800 underline underline-offset-4">مسح البحث والفلاتر</button></div></div> : <p className="rounded-xl bg-gray-50 p-8 text-center text-sm text-gray-500">لا توجد أقسام. أنشئ أول قسم ثم اربط المنتجات به.</p>}
+      <ConfirmDialog open={Boolean(sectionPendingDelete)} title="حذف القسم" message={sectionPendingDelete ? `حذف القسم «${sectionPendingDelete.name}»؟ ستبقى المنتجات ويمكن إسنادها إلى قسم آخر.` : ""} confirmLabel="حذف القسم" onCancel={() => setSectionPendingDelete(null)} onConfirm={() => remove(sectionPendingDelete)} />
     </section>
   </div>;
 }
