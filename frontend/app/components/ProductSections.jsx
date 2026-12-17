@@ -37,10 +37,22 @@ export default function ProductSections() {
     }
     return grouped;
   }, [products]);
-  const displaySections = useMemo(() => [
-    ...sections.filter((section) => productsBySection.get(String(section._id))?.length || !sections.some((child) => String(child.parentSection || "") === String(section._id))),
-    ...(productsBySection.get("")?.length ? [{ _id: "unassigned", name: "منتجات أخرى" }] : []),
-  ], [sections, productsBySection]);
+  const displaySections = useMemo(() => {
+    const topLevelSections = sections.filter((section) => !section.parentSection);
+    const firstChildByParent = new Map();
+
+    sections.forEach((section) => {
+      const parentId = String(section.parentSection || "");
+      if (parentId && !firstChildByParent.has(parentId)) {
+        firstChildByParent.set(parentId, section);
+      }
+    });
+
+    return [
+      ...topLevelSections.flatMap((section) => [section, firstChildByParent.get(String(section._id))].filter(Boolean)),
+      ...(productsBySection.get("")?.length ? [{ _id: "unassigned", name: "منتجات أخرى" }] : []),
+    ];
+  }, [sections, productsBySection]);
 
   if (!loaded) return <LatestProducts />;
 
@@ -49,9 +61,7 @@ export default function ProductSections() {
     <div className="mx-auto my-8 w-[92%] max-w-[1200px] space-y-10 sm:w-[88%]" dir="rtl">
     {displaySections.map((section) => {
       const sectionProducts = productsBySection.get(section._id === "unassigned" ? "" : String(section._id)) || [];
-      const bannerSrc = section.banner?.src?.startsWith("/uploads/")
-        ? getProductImageUrl(section.banner.src)
-        : section.banner?.src;
+      const bannerSrc = getProductImageUrl(section.banner?.src);
       return <section key={section._id} aria-labelledby={`section-${section._id}`}>
         {bannerSrc && (section.banner.link
           ? <a href={section.banner.link} className="mb-4 block overflow-hidden rounded-md" aria-label={section.banner.alt || section.name}><img src={bannerSrc} alt={section.banner.alt || section.name} className="block aspect-[16/6] w-full object-cover transition-transform duration-300 hover:scale-[1.01]" /></a>

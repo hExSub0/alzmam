@@ -10,7 +10,7 @@ import ConfirmDialog from "./ConfirmDialog";
 
 const emptyForm = { name: "", parentSection: "", banner: { src: "", alt: "", link: "" }, sortOrder: 0, isActive: true };
 const fieldClass = "mt-2 h-11 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm outline-none focus:border-gray-500";
-const resolvePreview = (src) => src?.startsWith("/uploads/") ? getProductImageUrl(src) : src;
+const resolvePreview = (src) => getProductImageUrl(src);
 
 function SectionFilterDropdown({ value, onChange, options, label }) {
   const [isOpen, setIsOpen] = useState(false);
