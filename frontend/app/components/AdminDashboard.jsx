@@ -20,6 +20,7 @@ import {
   Package,
   RefreshCw,
   Search,
+  ShieldAlert,
   ShieldCheck,
   ShoppingBag,
   Volume2,
@@ -109,7 +110,7 @@ function StatusBadge({ isPositive, positiveLabel, negativeLabel }) {
   );
 }
 
-function UsersTable({ users, currentUserId, onRoleChange, onStatusChange, isUpdating }) {
+function UsersTable({ users, currentUserId, onRoleChange, onStatusChange, onVerificationChange, isUpdating }) {
   if (users.length === 0) {
     return (
       <div className="rounded-2xl border border-gray-100 bg-white px-6 py-16 text-center">
@@ -124,15 +125,15 @@ function UsersTable({ users, currentUserId, onRoleChange, onStatusChange, isUpda
 
   return (
     <div className="overflow-x-auto rounded-2xl border border-gray-100 bg-white">
-      <table className="w-full min-w-[780px] text-right text-sm">
+      <table className="w-full min-w-[900px] table-fixed text-right text-sm">
         <thead className="border-b border-gray-100 bg-[#FAFAF8] text-xs text-gray-500">
           <tr>
-            <th className="px-5 py-4 font-semibold">المستخدم</th>
-            <th className="px-5 py-4 font-semibold">الصلاحية</th>
-            <th className="px-5 py-4 font-semibold">البريد الإلكتروني</th>
-            <th className="px-5 py-4 font-semibold">حالة الحساب</th>
-            <th className="px-5 py-4 font-semibold">تاريخ التسجيل</th>
-            <th className="px-5 py-4 font-semibold">إدارة</th>
+            <th className="w-[19%] px-5 py-4 font-semibold">المستخدم</th>
+            <th className="w-[12%] px-5 py-4 font-semibold">الصلاحية</th>
+            <th className="w-[24%] px-5 py-4 font-semibold">البريد الإلكتروني</th>
+            <th className="w-[17%] px-5 py-4 font-semibold">حالة الحساب</th>
+            <th className="w-[13%] px-5 py-4 font-semibold">تاريخ التسجيل</th>
+            <th className="w-[15%] px-5 py-4 font-semibold">إدارة</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-gray-100">
@@ -160,24 +161,25 @@ function UsersTable({ users, currentUserId, onRoleChange, onStatusChange, isUpda
                     {user.role === "admin" ? "مسؤول" : "عميل"}
                   </span>
                 </td>
-                <td className="px-5 py-4 text-gray-500" dir="ltr">{user.email}</td>
-                <td className="px-5 py-4">
-                  <StatusBadge
-                    isPositive={user.isActive}
-                    positiveLabel="نشط"
-                    negativeLabel="معطّل"
-                  />
-                  {!user.isEmailVerified && (
-                    <span className="mr-2 inline-flex rounded-full bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-700">
-                      غير موثّق
+                <td className="truncate px-5 py-4 align-middle text-gray-500" dir="ltr" title={user.email}>{user.email}</td>
+                <td className="px-5 py-4 align-middle">
+                  <div className="flex flex-col items-start gap-2">
+                    <StatusBadge
+                      isPositive={user.isActive}
+                      positiveLabel="نشط"
+                      negativeLabel="معطّل"
+                    />
+                    <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${user.isEmailVerified ? "bg-sky-50 text-sky-700" : "bg-amber-50 text-amber-700"}`}>
+                      {user.isEmailVerified ? <ShieldCheck size={13} /> : <ShieldAlert size={13} />}
+                      {user.isEmailVerified ? "البريد موثّق" : "البريد غير موثّق"}
                     </span>
-                  )}
+                  </div>
                 </td>
                 <td className="whitespace-nowrap px-5 py-4 text-gray-500">
                   {new Date(user.createdAt).toLocaleDateString("ar-SA")}
                 </td>
-                <td className="px-5 py-4">
-                  <div className="flex items-center gap-2">
+                <td className="px-5 py-4 align-middle">
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       disabled={isBusy || isCurrentUser}
@@ -194,6 +196,16 @@ function UsersTable({ users, currentUserId, onRoleChange, onStatusChange, isUpda
                     >
                       {user.isActive ? "تعطيل" : "تفعيل"}
                     </button>
+                    {!user.isEmailVerified && (
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => onVerificationChange(user)}
+                        className="cursor-pointer whitespace-nowrap rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-100 disabled:cursor-wait disabled:opacity-40"
+                      >
+                        توثيق الحساب
+                      </button>
+                    )}
                   </div>
                 </td>
               </tr>
@@ -468,6 +480,13 @@ export default function AdminDashboard() {
     );
   };
 
+  const handleVerificationChange = (targetUser) => updateUser(
+    targetUser,
+    { isEmailVerified: true },
+    (userId) => `/admin/users/${userId}/verification`,
+    {},
+  );
+
   const handleLogout = async () => {
     try {
       await logout();
@@ -678,6 +697,7 @@ export default function AdminDashboard() {
                   currentUserId={user.id}
                   onRoleChange={handleRoleChange}
                   onStatusChange={handleStatusChange}
+                   onVerificationChange={handleVerificationChange}
                   isUpdating={isUpdatingUserId}
                 />
               )}
@@ -710,6 +730,7 @@ export default function AdminDashboard() {
                 currentUserId={user.id}
                 onRoleChange={handleRoleChange}
                 onStatusChange={handleStatusChange}
+                onVerificationChange={handleVerificationChange}
                 isUpdating={isUpdatingUserId}
               />
             )}

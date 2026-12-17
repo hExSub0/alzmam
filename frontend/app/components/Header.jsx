@@ -36,6 +36,7 @@ export default function Header() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [expandedMobileSection, setExpandedMobileSection] = useState(null);
   const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
+  const headerRef = useRef(null);
   const accountMenuRef = useRef(null);
   const { itemCount } = useCart();
   const { user, logout } = useAuth();
@@ -62,8 +63,9 @@ export default function Header() {
     if (!isAccountMenuOpen && !isMobileMenuOpen) return undefined;
 
     const closeMenuOnOutsideClick = (event) => {
-      if (!accountMenuRef.current?.contains(event.target)) {
+      if (!headerRef.current?.contains(event.target)) {
         setIsAccountMenuOpen(false);
+        setIsMobileMenuOpen(false);
       }
     };
     const closeMenuOnEscape = (event) => {
@@ -73,7 +75,7 @@ export default function Header() {
       }
     };
 
-    if (isAccountMenuOpen) document.addEventListener("pointerdown", closeMenuOnOutsideClick);
+    document.addEventListener("pointerdown", closeMenuOnOutsideClick);
     document.addEventListener("keydown", closeMenuOnEscape);
 
     return () => {
@@ -82,8 +84,15 @@ export default function Header() {
     };
   }, [isAccountMenuOpen, isMobileMenuOpen]);
 
+  useEffect(() => {
+    if (!isMobileMenuOpen && !isAccountMenuOpen) return undefined;
+    const previousOverflowX = document.body.style.overflowX;
+    document.body.style.overflowX = "hidden";
+    return () => { document.body.style.overflowX = previousOverflowX; };
+  }, [isAccountMenuOpen, isMobileMenuOpen]);
+
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-gray-100 bg-white shadow-[0_8px_24px_rgba(0,0,0,0.04)]">
+    <header ref={headerRef} className="sticky top-0 z-50 w-full max-w-full border-b border-gray-100 bg-white shadow-[0_8px_24px_rgba(0,0,0,0.04)]">
       <div className="relative mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:px-4 lg:h-20 lg:gap-4">
 
         <div className="flex min-w-0 items-center gap-2 sm:gap-4">
@@ -234,7 +243,7 @@ export default function Header() {
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
             transition={{ duration: 0.18, ease: "easeOut" }}
-            className="absolute inset-x-0 top-full max-h-[calc(100dvh-4rem)] overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden border-t border-gray-100 bg-white px-4 pb-5 pt-3 shadow-xl lg:hidden"
+             className="fixed inset-x-0 top-16 bottom-0 max-h-[calc(100dvh-4rem)] overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden border-t border-gray-100 bg-white px-4 pb-5 pt-3 shadow-xl lg:hidden"
             dir="rtl"
           >
             <p className="px-1 pb-2 text-xs font-semibold text-gray-400">تصفح الأقسام</p>

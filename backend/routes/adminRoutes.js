@@ -89,5 +89,10 @@ router.patch(
   validate(schemas.status),
   asyncHandler(adminController.updateStatus),
 );
+router.patch(
+  "/users/:id/verification",
+  validate(schemas.id, "params"),
+  asyncHandler(adminController.updateVerification),
+);
 
 module.exports = router;

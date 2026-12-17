@@ -9,6 +9,7 @@ const formatUpdatedUser = (user) => ({
   name: user.name,
   email: user.email,
   role: user.role,
+  isEmailVerified: user.isEmailVerified,
   isActive: user.isActive,
 });
 
@@ -109,9 +110,26 @@ const updateStatus = async (req, res) => {
   res.json({ user: formatUpdatedUser(user) });
 };
 
+const updateVerification = async (req, res) => {
+  const user = await User.findById(req.params.id);
+  if (!user) {
+    throw new AppError(404, "User not found.", "USER_NOT_FOUND");
+  }
+
+  user.isEmailVerified = true;
+  user.emailVerificationHash = undefined;
+  user.emailVerificationExpiresAt = undefined;
+  user.emailVerificationAttempts = 0;
+  user.emailVerificationSentAt = undefined;
+  await user.save();
+
+  res.json({ user: formatUpdatedUser(user) });
+};
+
 module.exports = {
   listUsers,
   getUser,
   updateRole,
   updateStatus,
+  updateVerification,
 };
