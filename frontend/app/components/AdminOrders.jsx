@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BadgeCheck, CalendarDays, Check, ChevronDown, Clock3, FileText, MapPin, Mail, PackageCheck, Phone, RefreshCw, Search, ShoppingBag, SlidersHorizontal, Truck, X, XCircle } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from "./AuthProvider";
 import { formatCurrency } from "./CartProvider";
 import { getProductImageUrl } from "../lib/productApi";
+import { AnimatePresence, motion } from "framer-motion";
 
 const ORDER_STATUSES = [
   { value: "pending", label: "قيد المراجعة", Icon: Clock3, menuColor: "text-amber-700" },
@@ -43,6 +44,44 @@ function OrderStatusMenu({ order, isBusy, onChange }) {
         })}
       </div>
     </div>}
+  </div>;
+}
+
+function OrdersSortDropdown({ value, onChange }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const dropdownRef = useRef(null);
+  const options = [
+    { value: "newest", label: "الأحدث أولًا" },
+    { value: "oldest", label: "الأقدم أولًا" },
+    { value: "total-high", label: "الإجمالي: الأعلى" },
+    { value: "total-low", label: "الإجمالي: الأقل" },
+  ];
+  const selectedOption = options.find((option) => option.value === value) || options[0];
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const closeOnOutsideClick = (event) => {
+      if (!dropdownRef.current?.contains(event.target)) setIsOpen(false);
+    };
+    const closeOnEscape = (event) => { if (event.key === "Escape") setIsOpen(false); };
+    document.addEventListener("pointerdown", closeOnOutsideClick);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsideClick);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [isOpen]);
+
+  return <div ref={dropdownRef} className="relative min-w-36">
+    <button type="button" aria-haspopup="listbox" aria-expanded={isOpen} onClick={() => setIsOpen((open) => !open)} className={`flex min-h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-xl border bg-white px-3 text-right text-xs font-semibold text-gray-700 transition hover:border-gray-400 ${isOpen ? "border-[#1D1F1F] ring-2 ring-[#1D1F1F]/10" : "border-gray-200"}`}>
+      <span className="truncate">{selectedOption.label}</span>
+      <motion.span animate={{ rotate: isOpen ? 180 : 0 }} transition={{ duration: 0.16 }} className="shrink-0 text-gray-400"><ChevronDown size={14} /></motion.span>
+    </button>
+    <AnimatePresence initial={false}>{isOpen && <motion.div role="listbox" initial={{ opacity: 0, y: -5 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.14 }} className="absolute right-0 top-full z-40 mt-2 w-52 overflow-hidden rounded-xl border border-gray-200 bg-white p-1.5 shadow-xl">
+      {options.map((option) => <button key={option.value} type="button" role="option" aria-selected={value === option.value} onClick={() => { onChange(option.value); setIsOpen(false); }} className={`flex w-full cursor-pointer items-center rounded-lg px-3 py-2.5 text-right text-xs transition hover:bg-gray-50 ${value === option.value ? "bg-gray-50 font-bold text-[#1D1F1F]" : "text-gray-600"}`}>
+        {option.label}{value === option.value && <Check size={14} className="mr-auto text-emerald-600" />}
+      </button>)}
+    </motion.div>}</AnimatePresence>
   </div>;
 }
 
@@ -123,18 +162,13 @@ export default function AdminOrders() {
 
   if (loading) return <div className="grid min-h-48 place-items-center rounded-2xl border border-gray-100 bg-white text-sm text-gray-500"><RefreshCw size={18} className="animate-spin" /></div>;
   return <section className="space-y-5" dir="rtl">
-    <div className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm">
+    {!!orders.length && <div className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm">
       <div className="flex flex-wrap items-center gap-2.5">
         <SlidersHorizontal size={14} className="text-gray-500" />
         <span className="text-xs font-semibold text-gray-500">{"\u0627\u0644\u062a\u0631\u062a\u064a\u0628"}</span>
-        <select value={sortOrder} onChange={(event) => setSortOrder(event.target.value)} aria-label={"\u062a\u0631\u062a\u064a\u0628 \u0627\u0644\u0637\u0644\u0628\u0627\u062a"} className="min-h-9 cursor-pointer rounded-xl border border-gray-200 bg-white px-3 text-xs font-semibold text-gray-600 outline-none focus:border-gray-400">
-          <option value="newest">{"\u0627\u0644\u0623\u062d\u062f\u062b \u0623\u0648\u0644\u064b\u0627"}</option>
-          <option value="oldest">{"\u0627\u0644\u0623\u0642\u062f\u0645 \u0623\u0648\u0644\u064b\u0627"}</option>
-          <option value="total-high">{"\u0627\u0644\u0625\u062c\u0645\u0627\u0644\u064a: \u0627\u0644\u0623\u0639\u0644\u0649"}</option>
-          <option value="total-low">{"\u0627\u0644\u0625\u062c\u0645\u0627\u0644\u064a: \u0627\u0644\u0623\u0642\u0644"}</option>
-        </select>
+        <OrdersSortDropdown value={sortOrder} onChange={setSortOrder} />
       </div>
-    </div>
+    </div>}
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gray-100 bg-white px-5 py-4 shadow-sm">
       <div><h2 className="text-lg font-bold text-[#1D1F1F]">طلبات العملاء</h2><p className="mt-1 text-xs text-gray-500">إدارة ومتابعة طلبات المتجر</p></div>
       <div className="flex items-center gap-3"><span className="rounded-full bg-gray-100 px-3 py-1.5 text-xs font-bold text-gray-600">{new Intl.NumberFormat("ar-SA").format(orders.length)} طلب</span><button type="button" onClick={() => loadOrders()} disabled={refreshing} className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border border-gray-200 bg-white px-3.5 text-xs font-semibold text-gray-600 transition hover:bg-gray-50 disabled:cursor-wait disabled:opacity-60"><RefreshCw size={14} className={refreshing ? "animate-spin" : ""} />تحديث</button></div>

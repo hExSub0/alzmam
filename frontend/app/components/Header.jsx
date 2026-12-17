@@ -36,8 +36,10 @@ export default function Header() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [expandedMobileSection, setExpandedMobileSection] = useState(null);
   const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
+  const [accountMenuPosition, setAccountMenuPosition] = useState(null);
   const headerRef = useRef(null);
   const accountMenuRef = useRef(null);
+  const accountButtonRef = useRef(null);
   const { itemCount } = useCart();
   const { user, logout } = useAuth();
   const topLevelSections = sections.filter((section) => !getParentSectionId(section));
@@ -49,6 +51,30 @@ export default function Header() {
     return groups;
   }, {});
   const sectionHref = (section) => `/products?section=${encodeURIComponent(section.slug || section._id)}`;
+
+  const updateAccountMenuPosition = () => {
+    const buttonRect = accountButtonRef.current?.getBoundingClientRect();
+    if (!buttonRect) return;
+    const menuWidth = 240;
+    const gutter = 12;
+    const centeredLeft = buttonRect.left + (buttonRect.width / 2) - (menuWidth / 2);
+    const maxLeft = Math.max(gutter, window.innerWidth - menuWidth - gutter);
+    setAccountMenuPosition({
+      top: buttonRect.bottom + 12,
+      left: Math.min(Math.max(gutter, centeredLeft), maxLeft),
+    });
+  };
+
+  useEffect(() => {
+    if (!isAccountMenuOpen) return undefined;
+    updateAccountMenuPosition();
+    window.addEventListener("resize", updateAccountMenuPosition);
+    window.addEventListener("scroll", updateAccountMenuPosition, true);
+    return () => {
+      window.removeEventListener("resize", updateAccountMenuPosition);
+      window.removeEventListener("scroll", updateAccountMenuPosition, true);
+    };
+  }, [isAccountMenuOpen]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -84,15 +110,8 @@ export default function Header() {
     };
   }, [isAccountMenuOpen, isMobileMenuOpen]);
 
-  useEffect(() => {
-    if (!isMobileMenuOpen && !isAccountMenuOpen) return undefined;
-    const previousOverflowX = document.body.style.overflowX;
-    document.body.style.overflowX = "hidden";
-    return () => { document.body.style.overflowX = previousOverflowX; };
-  }, [isAccountMenuOpen, isMobileMenuOpen]);
-
   return (
-    <header ref={headerRef} className="sticky top-0 z-50 w-full max-w-full border-b border-gray-100 bg-white shadow-[0_8px_24px_rgba(0,0,0,0.04)]">
+    <header ref={headerRef} className="sticky top-0 z-50 w-full border-b border-gray-100 bg-white shadow-[0_8px_24px_rgba(0,0,0,0.04)]">
       <div className="relative mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:px-4 lg:h-20 lg:gap-4">
 
         <div className="flex min-w-0 items-center gap-2 sm:gap-4">
@@ -136,7 +155,12 @@ export default function Header() {
                 aria-label="قائمة الحساب"
                 aria-haspopup="menu"
                 aria-expanded={isAccountMenuOpen}
-                onClick={() => setIsAccountMenuOpen((isOpen) => !isOpen)}
+                ref={accountButtonRef}
+                onClick={() => {
+                  const nextOpen = !isAccountMenuOpen;
+                  if (nextOpen) updateAccountMenuPosition();
+                  setIsAccountMenuOpen(nextOpen);
+                }}
                 className="flex cursor-pointer items-center rounded-full p-1 text-gray-600 transition-colors hover:text-gray-950"
               >
                 <span className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full">
@@ -148,11 +172,12 @@ export default function Header() {
                 {isAccountMenuOpen && (
                   <motion.div
                     role="menu"
-                    initial={{ opacity: 0, y: -6, x: "-50%", scale: 0.98 }}
-                    animate={{ opacity: 1, y: 0, x: "-50%", scale: 1 }}
-                    exit={{ opacity: 0, y: -4, x: "-50%", scale: 0.98 }}
+                    initial={{ opacity: 0, y: -6, scale: 0.98 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -4, scale: 0.98 }}
                     transition={{ duration: 0.16, ease: "easeOut" }}
-                    className="absolute left-1/2 top-full z-[60] mt-3 w-60 origin-top overflow-hidden rounded-lg border border-gray-200 bg-white py-2 shadow-lg"
+                    style={accountMenuPosition || undefined}
+                    className="fixed z-[60] w-60 origin-top overflow-hidden rounded-lg border border-gray-200 bg-white py-2 shadow-lg"
                   >
                     <div className="border-b border-gray-100 px-4 pb-3 pt-2 text-right">
                       <p className="truncate text-sm font-semibold text-gray-900">{user.name}</p>
@@ -243,7 +268,7 @@ export default function Header() {
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
             transition={{ duration: 0.18, ease: "easeOut" }}
-             className="fixed inset-x-0 top-16 bottom-0 max-h-[calc(100dvh-4rem)] overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden border-t border-gray-100 bg-white px-4 pb-5 pt-3 shadow-xl lg:hidden"
+            className="absolute inset-x-0 top-full max-h-[calc(100dvh-4rem)] overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden border-t border-gray-100 bg-white px-4 pb-5 pt-3 shadow-xl lg:hidden"
             dir="rtl"
           >
             <p className="px-1 pb-2 text-xs font-semibold text-gray-400">تصفح الأقسام</p>

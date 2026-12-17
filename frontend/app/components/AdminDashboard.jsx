@@ -605,7 +605,7 @@ export default function AdminDashboard() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl px-4 py-7 sm:px-6 sm:py-10">
+      <main className="mx-auto max-w-[1600px] px-4 py-7 sm:px-6 sm:py-10">
         <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="text-xs font-medium text-gray-400">المتجر <span className="mx-1.5">/</span> لوحة التحكم</p>
@@ -623,7 +623,7 @@ export default function AdminDashboard() {
           </button>
         </div>
 
-        <div className="grid gap-6 lg:grid-cols-[250px_minmax(0,1fr)] lg:items-start">
+        <div className="grid gap-6 lg:grid-cols-[240px_minmax(0,1fr)] lg:items-start">
         <nav className="flex gap-2 overflow-x-auto rounded-2xl border border-gray-100 bg-white p-2 shadow-[0_4px_18px_rgba(29,31,31,0.035)] lg:sticky lg:top-6 lg:flex-col lg:gap-1 lg:overflow-visible" aria-label="أقسام لوحة التحكم">
           {sections.map((section) => {
             const Icon = section.icon;
